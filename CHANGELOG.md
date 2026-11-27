@@ -1,13 +1,24 @@
 # 变更记录
 
+## 1.4.1
+
+这一版修的全是「骨架页看不出、真宿主一跑就露」的问题。1.4.0 的自检跑在自己手搭的宿主骨架上，而骨架里的 `data-dsh-inputbar` / `data-dsh-stats` / `data-dsh-surface` / `data-dsh-add` 这些钩子其实**不是宿主契约**，是社区皮肤 Aqua 在自己的 `seam-stamper.ts` 里运行时盖章出来的。stock DSH 里这四个属性一个都不存在，于是玻璃态在真宿主里半残；用真宿主 + CDP 逐层 bisect 才定位清楚。
+
+- **会话正文在玻璃态下整片糊掉（最严重）**。根因不是 veil，是**接缝带的尺寸算错了**：`startEdges()` 在启动时把 `scroll` / `header` / `dock` 的监听与 `ResizeObserver` 绑在首屏那几个节点上，而打开一个会话会把整棵会话子树换掉——之后所有几何都对着已离屏的旧节点算，`dock.bottom` 读成 0，脚部接缝带被撑到整个中栏高（实测 1160×901，带 `blur(20.4px)`），把正文全糊了。修法：每帧先重新解析节点身份，身份变了就重绑 `scroll` 监听与 `ResizeObserver`；`MutationObserver` 从「只看 body 属性」扩成 `childList + subtree`；两条接缝带各加一道 `GUTTER_MAX = 160` 防呆——量出来的缝比这还大就说明量早了，直接隐藏而不是糊满屏。
+- **标题条一直没被标记**。同一个根因：`markChrome()` 只在 body 属性变化时被调用，而换会话属于子树变化。现在有一个共享的 `restamp()`（rAF 合并），子树一变就重跑盖印 + `markChrome()`。
+- **自己盖印，不再借 Aqua 的属性名**。新增 `stampHost()`：用结构而非哈希类名找盒子——输入区根 = `div:has(> [data-composer-card])`、加号珠 = `[data-composer-card] button[class*="add"]`、状态栏 = `[data-composer-stat]`、新会话按钮 = `button[class*="newSession"]`，分别打上 `data-rill-inputbar` / `data-rill-add` / `data-rill-stat` / `data-rill-surface`。CSS 全部改吃这几个自有属性。
+- **输入卡与状态栏的合并改成按兄弟关系判断**。宿主里 `[data-composer-card]` 与 `[data-composer-dock]` 是**兄弟**（同在 `GRgSLq_root` 下），不是父子，原来那条 `[data-dsh-inputbar] [data-composer-dock]` 永远命不中。现在写作 `div:has(> [data-composer-card]):has(> [data-composer-dock]) > [data-composer-card]::before`，dock 侧的规则不再需要祖先前缀。
+- **`docs/glass.png` 换成真宿主实拍**（1440×900，跑在临时 profile 起的 web 宿主里，走真实 DSH 渲染），并在 `tools/browser-check.cjs` 里补三条盖印断言（输入区根 / 加号珠 / 状态栏必须被 `stampHost()` 打上自有属性）——自检的桩表单现在故意不带任何 `data-rill-*`，逼插件自己找。当前 24 项全过。
+- **踩坑记录（写进脚本注释）**：CDP 的 `Runtime.evaluate` 里 JS 字符串写 `\\n` 会被转义层吃掉，改用 `String.fromCharCode(10)`；`--port 1719` 是 Chrome 受限端口，会 `net::ERR_UNSAFE_PORT`；headless-shell 无合成器，rAF 必须打桩。
+
 ## 1.4.0
 
 - **新增「外观风格」二选一：工业 / 玻璃**，同一份实现里两套皮肤互斥生效。设置页顶部多五个页签（风格 / 配色 / 外观 / 玻璃 / 壁纸），页签选择记在 `localStorage["rill-industrial-skin:panel-tab"]`；配色与壁纸两套共用，切风格不丢配置。玻璃侧的来源是社区皮肤 `dsh-client-ui-aqua`（v2.0.6）的云母玻璃视觉，按功能面重新实现，不引依赖、不加构建步骤。
 - **玻璃材质（对应 Aqua 的 A 组）**：`html[data-rill-glass="1"]` 是第二道门控，与 `data-rill-industrial="on"` 叠加。会话区改为一层薄纱 veil（`::before` + `backdrop-filter`），列容器本身不挂 `backdrop-filter`——否则它同时成为 fixed 后代的 containing block 与 backdrop root，子元素的 blur 会全部失效。`--rill-rim` 是统一的玻璃边缘配方（1px 描边 + 左上高光 + 右下暗边 + 上下两段 6px 内阴影，共 5 段），浅底与深底各一套取值。圆角语言按 Aqua：14px 面（菜单/弹窗/气泡/代码块）、10px 控件、24px 输入卡。
-- **输入框与状态栏合并成一整块玻璃（A5）**：卡片本体透明，玻璃画在 `::before`（24px 圆角），合并态下卡片只保留上两个圆角、下边描边透明，dock 的 `::before` 接下两个 16px 圆角；`[data-dsh-stats]` 的边框、底色、阴影、blur 全部归零，读作同一块面上的第二行。玻璃不放元素自身也有一层理由：元素自身带 `backdrop-filter` 会困住别的插件挂的 fixed 下拉框。
+- **输入框与状态栏合并成一整块玻璃（A5）**：卡片本体透明，玻璃画在 `::before`（24px 圆角），合并态下卡片只保留上两个圆角、下边描边透明，dock 的 `::before` 接下两个 16px 圆角；状态栏（运行时盖印的 `[data-rill-stat]`）的边框、底色、阴影、blur 全部归零，读作同一块面上的第二行。玻璃不放元素自身也有一层理由：元素自身带 `backdrop-filter` 会困住别的插件挂的 fixed 下拉框。
 - **流体板背景（B6/B7/B8/B9）**：WebGL2 两 pass —— quarter-res 的流场注入 + 全分辨率显示 pass（domain-warp 噪声 + `u_swirlIterations` 次旋流迭代 + 三色 `blend_multi`）。色相/深浅按 Aqua 的 `fluid-tones` 公式从 HSL 推三色（`HUE_BASE = 217`），默认 320° / 25%。站点策略照抄 Aqua：触摸设备与 Windows 不注册鼠标 feed（本机就是 Windows，所以流体板默认只做自走，交互靠按钮涟漪）。30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧。有壁纸时流体层插在壁纸**之前**，壁纸优先。
 - **粒子鲸鱼（D22）**：60×60 离屏采样本插件自己的鲸鱼 path 取亮度图，5×5 邻域去孤立点、3×3 邻域算边缘系数，逐粒子按 Aqua 的公式（`assembly` 三次缓出、尾摆、`lighter` 混合、双光源 `vLight`、`shimmer`）绘制，30fps。
-- **鼠标辉光（D25）**：给 `[data-dsh-surface]` / `[data-dsh-add]` / `[data-composer-card]` 挂一层 `z-index:-1` 的 radial 渐变，`pointermove` 用 rAF 合并，document 级事件委托。
+- **鼠标辉光（D25）**：给新会话按钮 / 加号珠 / 输入卡（运行时盖印的 `[data-rill-surface]` / `[data-rill-add]`）挂一层 `z-index:-1` 的 radial 渐变，`pointermove` 用 rAF 合并，document 级事件委托。
 - **边缘淡出与接缝模糊带（C20/C21）**：四个 fixed 层。接缝带只做 blur、不填充、不加 mask；`--rill-scroll-lift` 由 `scrollport.top - header.top` 的增量收敛得到（`|delta| < 1` 时跳过，避免和 ResizeObserver 打架），滚动口据此让出 `margin-top` 交叠到标题条下方。z 层级：transcript 7 层之上是 seam/fade（7），玻璃面 8。
 - **子菜单点击保持（C19）**：`[aria-haspopup="true"][aria-expanded]` 的 opener 在「hover 刚打开」那一刻被 arm，随后在 capture 阶段吞掉第一次 click，避免子菜单刚展开就被收起。
 - **子菜单/弹窗玻璃（C18/A4）**：`[role="menu"|"listbox"|"tooltip"]` 用 `--rill-glass-menu`（不透明度可调，默认 96%）+ 14px 圆角 + rim + blur；`[role="dialog"|"alert"]` 用页面档模糊。侧栏里开着 dialog 时侧栏自身的 `::before` 关掉 blur——否则 fixed 遮罩会被侧栏的 backdrop 重新锚定到列宽。

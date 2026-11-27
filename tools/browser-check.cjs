@@ -90,7 +90,7 @@ html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#0d13
   <div class="bottomRow" data-shell-bottom style="display:flex;flex:1;min-height:0">
    <div class="sidebarCol" data-slot="sidebar" style="width:254px;flex:0 0 254px">
     <div class="page" style="padding:10px 8px;height:100%;box-sizing:border-box">
-     <div data-dsh-surface style="padding:9px 12px;margin-bottom:12px;font-size:12px">新会话</div>
+     <div data-rill-surface style="padding:9px 12px;margin-bottom:12px;font-size:12px">新会话</div>
      <div role="treeitem" aria-selected="true" style="padding:8px 10px;font-size:12px">会话 A</div>
     </div>
    </div>
@@ -101,13 +101,15 @@ html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#0d13
      <div class="block" style="padding:10px;margin-bottom:14px;font-family:monospace">code</div>
      <div style="height:300px"></div>
     </div>
-    <div data-dsh-inputbar style="padding:0 22px">
+    <!-- No data-rill-* here on purpose: the shell ships none of them either,
+         so the plugin has to find this box by structure and stamp it itself. -->
+    <div class="composerRoot" style="padding:0 22px">
      <div data-composer-card style="padding:12px;min-height:88px">
-      <div style="display:flex;gap:8px"><div data-dsh-add style="width:26px;height:26px">+</div><span>问点什么</span></div>
+      <div style="display:flex;gap:8px"><button class="GRgSLq_add" style="width:26px;height:26px">+</button><span>问点什么</span></div>
      </div>
      <div class="dock" data-composer-dock style="display:flex">
       <div data-slot="conversation.composer.dock"></div>
-      <div data-dsh-stats style="flex:1">32%</div>
+      <span data-composer-stat="usage" style="flex:1">32%</span>
      </div>
     </div>
    </div>
@@ -182,8 +184,15 @@ setTimeout(() => {
     px(dock.borderTopLeftRadius) === 0 && px(dock.borderBottomLeftRadius) === 16,
     'tl=' + px(dock.borderTopLeftRadius) + ' bl=' + px(dock.borderBottomLeftRadius));
   ok('stats row flattened',
-    /rgba?\\([^)]*,\\s*0\\)|transparent/.test(css('[data-dsh-stats]').backgroundColor) && css('[data-dsh-stats]').backdropFilter === 'none',
-    css('[data-dsh-stats]').backgroundColor + ' f=' + css('[data-dsh-stats]').backdropFilter);
+    /rgba?\\([^)]*,\\s*0\\)|transparent/.test(css('[data-rill-stat]').backgroundColor) && css('[data-rill-stat]').backdropFilter === 'none',
+    css('[data-rill-stat]').backgroundColor + ' f=' + css('[data-rill-stat]').backdropFilter);
+  // The shell does not ship data-dsh-inputbar / -stats / -surface / -add; those
+  // come from Aqua's own runtime stamper. So the plugin must stamp them itself.
+  ok('composer root stamped', (document.querySelector('.composerRoot') || {}).getAttribute
+    ? document.querySelector('.composerRoot').getAttribute('data-rill-inputbar') === '1'
+    : false);
+  ok('plus bead stamped', !!document.querySelector('button.GRgSLq_add[data-rill-add]'));
+  ok('stat chips stamped', document.querySelectorAll('[data-composer-stat][data-rill-stat]').length >= 1);
   ok('bubble rounded', px(css('.bubble').borderTopLeftRadius) === 14, 'r=' + px(css('.bubble').borderTopLeftRadius));
   ok('code block rounded', px(css('.block').borderTopLeftRadius) === 14, 'r=' + px(css('.block').borderTopLeftRadius));
   ok('#root demoted for seam layering',

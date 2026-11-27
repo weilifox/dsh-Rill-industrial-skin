@@ -265,6 +265,40 @@ delta   = scrollEl.getBoundingClientRect().top - headerEl.getBoundingClientRect(
 
 **性能约束**：流体 30fps、`dpr` 上限 1.5、流场只有 1/4 分辨率；鲸鱼 30fps、`dpr` 上限 1.5、粒子固定 60×60 采样（约 500–900 个点）；`prefers-reduced-motion` 时两者都只渲一帧。辉光用 document 级事件委托 + rAF 合并，不逐元素绑监听。
 
+### 3.10 宿主盖章
+
+玻璃侧依赖的几个盒子在 stock 宿主里**没有任何稳定属性**：输入区根、状态栏、新会话按钮、加号珠都只有哈希类名。社区皮肤 Aqua 的 `seam-stamper.ts` 会给自己盖一套 `data-dsh-*`，本插件早期直接借用了那批名字，结果在真宿主里全都命不中（stock DSH 里这些属性一个都不存在）。现在改成自己盖：
+
+| 自有属性 | 目标盒子 | 找法（结构，不用哈希） |
+| --- | --- | --- |
+| `data-rill-inputbar` | 输入区根 | `div:has(> [data-composer-card])` |
+| `data-rill-add` | 加号珠 | `[data-composer-card] button[class*="add"]` |
+| `data-rill-stat` | 状态栏 chip | `[data-composer-stat]` |
+| `data-rill-surface` | 新会话按钮 | `button[class*="newSession"]` |
+| `data-rill-trajectory` | 轨迹面板锚 | `[data-conversation-composer-overlay]` |
+
+`stampHost()` 幂等、开销极低（几次 `querySelector`），由 `attach()` 在启动时调一次，之后靠共享的 `restamp()` 在每次 DOM 子树变化后补跑。
+
+顺带一条选择器事实：宿主把 `[data-composer-card]` 与 `[data-composer-dock]` 放成**兄弟**（同在输入区根下），不是父子。所以「输入卡让出下圆角、dock 接下圆角」的合并写法必须落在父级上：
+
+```css
+div:has(> [data-composer-card]):has(> [data-composer-dock]) > [data-composer-card]::before
+```
+
+用后代选择器（哪怕中间隔一层 `data-rill-inputbar`）都会漏。
+
+### 3.11 换会话时几何会失真
+
+`startEdges()` 要量四个盒子的相对位置：`header`、`[data-conversation-scroll]`、中栏、`[data-composer-dock]`。它们会在**打开会话的那一刻被整棵换掉**——首屏那几个节点被移除，新节点接手。如果把 `scroll` 监听和 `ResizeObserver` 只绑一次，之后所有几何都对着已离屏的旧节点算：`dock.bottom` 读成 0，脚部接缝带被撑到整个中栏高度（实测 1160×901），一条带 `blur(20.4px)` 的固定层把正文全糊了。
+
+三条修法缺一不可：
+
+1. 每帧先比对节点身份，变了就重绑 `scroll` 与 `ResizeObserver`；
+2. `MutationObserver` 用 `childList + subtree`，不能只看 body 属性（换会话动的是子树，body 的属性一个都不变）；
+3. 接缝带加 `GUTTER_MAX = 160`：量出来的缝比上限还大就说明是量早了（dock 还没排完 / 换会话进行中），直接隐藏。宁可少一条带子，不要糊满屏。
+
+同一个根因还让 `markChrome()` 在会话页一直返回 0 命中——它原来也只在 body 属性变化时被调用。现在 `stampHost()` 与 `markChrome()` 共用一个 `restamp()`（rAF 合并），子树一变就补跑。
+
 ## 4. 明暗跟随
 
 优先级：手动 `light`/`dark` > 宿主标记 > OS 偏好。
