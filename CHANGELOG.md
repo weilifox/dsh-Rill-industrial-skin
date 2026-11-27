@@ -1,5 +1,24 @@
 # 变更记录
 
+## 1.4.0
+
+- **新增「外观风格」二选一：工业 / 玻璃**，同一份实现里两套皮肤互斥生效。设置页顶部多五个页签（风格 / 配色 / 外观 / 玻璃 / 壁纸），页签选择记在 `localStorage["rill-industrial-skin:panel-tab"]`；配色与壁纸两套共用，切风格不丢配置。玻璃侧的来源是社区皮肤 `dsh-client-ui-aqua`（v2.0.6）的云母玻璃视觉，按功能面重新实现，不引依赖、不加构建步骤。
+- **玻璃材质（对应 Aqua 的 A 组）**：`html[data-rill-glass="1"]` 是第二道门控，与 `data-rill-industrial="on"` 叠加。会话区改为一层薄纱 veil（`::before` + `backdrop-filter`），列容器本身不挂 `backdrop-filter`——否则它同时成为 fixed 后代的 containing block 与 backdrop root，子元素的 blur 会全部失效。`--rill-rim` 是统一的玻璃边缘配方（1px 描边 + 左上高光 + 右下暗边 + 上下两段 6px 内阴影，共 5 段），浅底与深底各一套取值。圆角语言按 Aqua：14px 面（菜单/弹窗/气泡/代码块）、10px 控件、24px 输入卡。
+- **输入框与状态栏合并成一整块玻璃（A5）**：卡片本体透明，玻璃画在 `::before`（24px 圆角），合并态下卡片只保留上两个圆角、下边描边透明，dock 的 `::before` 接下两个 16px 圆角；`[data-dsh-stats]` 的边框、底色、阴影、blur 全部归零，读作同一块面上的第二行。玻璃不放元素自身也有一层理由：元素自身带 `backdrop-filter` 会困住别的插件挂的 fixed 下拉框。
+- **流体板背景（B6/B7/B8/B9）**：WebGL2 两 pass —— quarter-res 的流场注入 + 全分辨率显示 pass（domain-warp 噪声 + `u_swirlIterations` 次旋流迭代 + 三色 `blend_multi`）。色相/深浅按 Aqua 的 `fluid-tones` 公式从 HSL 推三色（`HUE_BASE = 217`），默认 320° / 25%。站点策略照抄 Aqua：触摸设备与 Windows 不注册鼠标 feed（本机就是 Windows，所以流体板默认只做自走，交互靠按钮涟漪）。30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧。有壁纸时流体层插在壁纸**之前**，壁纸优先。
+- **粒子鲸鱼（D22）**：60×60 离屏采样本插件自己的鲸鱼 path 取亮度图，5×5 邻域去孤立点、3×3 邻域算边缘系数，逐粒子按 Aqua 的公式（`assembly` 三次缓出、尾摆、`lighter` 混合、双光源 `vLight`、`shimmer`）绘制，30fps。
+- **鼠标辉光（D25）**：给 `[data-dsh-surface]` / `[data-dsh-add]` / `[data-composer-card]` 挂一层 `z-index:-1` 的 radial 渐变，`pointermove` 用 rAF 合并，document 级事件委托。
+- **边缘淡出与接缝模糊带（C20/C21）**：四个 fixed 层。接缝带只做 blur、不填充、不加 mask；`--rill-scroll-lift` 由 `scrollport.top - header.top` 的增量收敛得到（`|delta| < 1` 时跳过，避免和 ResizeObserver 打架），滚动口据此让出 `margin-top` 交叠到标题条下方。z 层级：transcript 7 层之上是 seam/fade（7），玻璃面 8。
+- **子菜单点击保持（C19）**：`[aria-haspopup="true"][aria-expanded]` 的 opener 在「hover 刚打开」那一刻被 arm，随后在 capture 阶段吞掉第一次 click，避免子菜单刚展开就被收起。
+- **子菜单/弹窗玻璃（C18/A4）**：`[role="menu"|"listbox"|"tooltip"]` 用 `--rill-glass-menu`（不透明度可调，默认 96%）+ 14px 圆角 + rim + blur；`[role="dialog"|"alert"]` 用页面档模糊。侧栏里开着 dialog 时侧栏自身的 `::before` 关掉 blur——否则 fixed 遮罩会被侧栏的 backdrop 重新锚定到列宽。
+- **玻璃侧新增 15 个开关/滑块**：磨砂度、会话薄纱、会话模糊度、页面模糊度、子菜单不透明度、边缘淡出、接缝模糊、流体板、流体色调、流体深浅、流体不透明度、交互涟漪、粒子鲸鱼、鼠标辉光、子菜单点击保持。只在玻璃风格下生效；工业风格时值照存，切过去立刻生效。
+- **每个滑块旁边多一个数字框**：滑块与数字框共用同一个 `commit`，不存本地 state，所以不会出现两个控件的值互相追着改的问题；数字框按 `min/max` 收口，非法输入回退到当前值。
+- **直角重置与玻璃圆角的关系要显式处理**：工业侧原来那条 `html[...] *, *::before, *::after { border-radius: 0 !important }` 会把玻璃的 14/24px 圆角全灭。现在两条重置都收窄成 `html[...]:not([data-rill-glass]) *`，`text-shadow: none` 同理（玻璃侧要留 1px 文字光晕）。
+- **`#root` 层级分叉**：工业版把 `#root` 抬到 `z-index:2`，盖住固定壁纸层；玻璃版必须把它降回 `position:static`，否则 seam/fade 层没有机会落在 transcript 与玻璃面之间。
+- **自检补玻璃面**：`tools/harness.cjs` 现在跑两遍（工业态 / 玻璃态），玻璃态额外断言 29 个 glass 变量、rim 的 5 段、三个挂载层（`#rill-industrial-wall` / `#rill-fluid-layer` / `#rill-whale-holder`）、以及**玻璃段的选择器必须全部带 `data-rill-glass`**（豁免 `#rill-fluid-*` / `#rill-whale-*` / `.rill-*` 自有控件），防以后写漏门控污染工业态。`tools/render-settings.cjs` 逐页签渲染并断言「滑块数 == 数字框数」。
+- **真浏览器验过**：用 headless Chromium 把插件的真样式表 + 真 `apply()` 跑起来，逐盒子读 `getComputedStyle(el, '::before')`：玻璃态 sidebar `rgba(33,45,62,0.5)` / 14px / `blur(18px) saturate(1.04)`，composer 24px，dock 下两角 16px，stats 全透明；工业态同一批盒子全部 0px / 透明 / `backdrop-filter:none`。功能面同样在真浏览器里过了一遍：辉光的渐变与命中、子菜单保持吞掉 click、接缝带在空 gutter 时隐藏、鲸鱼真的画出了像素、teardown 后属性和画布都清干净。**坑记一笔**：headless-shell 里 `requestAnimationFrame` 永不触发（加 `--run-all-compositor-stages-before-draw` 等开关也无效），任何 rAF 驱动的东西必须先打桩再测。
+- **文档配图换成本版实拍**：`docs/settings.png` 换成五页签版（徽标 1.4.0），新增 `docs/settings-glass.png`（玻璃页签 15 个控件）与 `docs/glass.png`（玻璃态工作区：合并输入区、浮起标题条、流体板背景）。
+
 ## 1.3.6
 
 - **修好会话标题条（第 3 次，这次找到了真因）**：前两版都在猜类名。真实情况是——标题条是宿主渲染的 `<header class="an3WzG_header">`，这个哈希类名里**根本没有 `_header_` 这个子串**（`"an3WzG_header".indexOf('_header_') === -1`）。于是 `markChrome()` 里 `[class*="_header_"]` 的候选过滤把它全部筛掉、一个都没标记；CSS 里 `[data-slot="conversation.header"] > [class*="_header_"]` 也一个都没命中。两处同时空转，标题条就只能是透明的。现在改成从槽锚点走到它里面的 `<header>`：CSS 用 `[data-slot="conversation.header"] > header`，JS 用 `header[data-window-drag], [data-conversation-header-leading]` 加 `closest('header')` 兜底，不再依赖任何类名哈希。

@@ -1,14 +1,20 @@
 # Rill Industrial Skin
 
-> 工业电子风格的 DeepSeek Harness 皮肤：全直角、深蓝工作区、白色字体、鲸鱼字标、双外观、可调壁纸与毛玻璃。
+> 工业电子风格的 DeepSeek Harness 皮肤：全直角、深蓝工作区、白色字体、鲸鱼字标、双外观、可调壁纸与毛玻璃。1.4.0 起同一份实现里另带一套**云母玻璃**风格可切换。
 >
-> An industrial-electronics skin for DeepSeek Harness: rectilinear chrome, deep blue workspace, white type, whale wordmark, dual appearance, adjustable wallpaper and frosted glass.
+> An industrial-electronics skin for DeepSeek Harness: rectilinear chrome, deep blue workspace, white type, whale wordmark, dual appearance, adjustable wallpaper and frosted glass. Since 1.4.0 it ships a second, switchable **mica glass** style from the same build.
 
 ![Rill Industrial Skin 实机截图：深蓝工业风工作区、鲸鱼字标 DEEPSEEK HARNESS、壁纸与直角对话框](docs/preview.png)
 
-*设置页（`设置 → Rill工业风皮肤`）：开关、七套低饱和配色、四区不透明度、壁纸与毛玻璃参数。*
+*工业风格：全直角、深蓝工作区、鲸鱼字标。*
 
 ![设置页截图：开关、七套配色、四区不透明度滑块与壁纸参数](docs/settings.png)
+
+*设置页（`设置 → Rill工业风皮肤`）：开关、七套低饱和配色、五个页签。*
+
+![玻璃风格实机截图：侧栏整块圆角玻璃、浮起标题条、输入区与状态栏合并成一块、流体板背景](docs/glass.png)
+
+*玻璃风格：`风格 → 玻璃`。侧栏与标题条各自浮成一块 14px 圆角玻璃板，输入卡与状态栏合并成一整块（上 24px、下 16px 收口），背景是实时流体板。*
 
 ---
 
@@ -26,6 +32,30 @@
 | **凸起发送键** | 发送按钮为方形实体键：上高光 + 下暗边 + 落地投影，按下时真正压入（`inset` 阴影 + 位移 1px） |
 | **七种低饱和配色** | 黛蓝 / 宋青 / 橙青 / 深蓝 / 粉霞 / 暮紫 / 赭笺 |
 | **扫描质感** | 仪器面板式细扫描线与竖向网格，可开关 |
+| **风格切换** | `风格` 页签二选一：**工业**（直角硬边）或 **玻璃**（云母玻璃）。同一份实现、同一套配色与壁纸，切风格不丢配置；页签选择记在本机 |
+
+## 玻璃风格
+
+玻璃侧的来源是社区皮肤 `dsh-client-ui-aqua` v2.0.6 的视觉语言，按功能面重新实现——不引依赖、不加构建步骤、不共享代码。全部规则挂在第二道门控 `html[data-rill-glass="1"]` 上，与工业风格互斥。
+
+| | |
+|---|---|
+| **薄纱会话区** | 会话列本身透明，`::before` 铺一层 `--rill-veil` 做薄纱并挂 `backdrop-filter`。列容器自身不挂 blur——它一旦带 `backdrop-filter` 就同时成为 fixed 后代的 containing block 和 backdrop root，子元素的模糊会全部失效 |
+| **统一边缘配方** | `--rill-rim`：1px 描边 + 左上高光 + 右下暗边 + 上下两段 6px 内阴影，共 5 段；浅底与深底各一套取值。所有玻璃面共用它，所以一整屏的边缘读起来是同一种材质 |
+| **输入区合并** | `[data-composer-card]` 与它的 `dock` 合成一整块连续玻璃：卡片只留上两个 24px 圆角、下边描边透明，dock 接下两个 16px 圆角；状态栏的边框、底色、阴影、blur 全部归零 |
+| **侧栏玻璃板** | 左侧栏整块浮成 14px 圆角玻璃，选中行是「果冻块」（`scale(1.012)` + 四段内阴影 + 向左 2px 强调条 + 0.46s 弹入），不是填充行 |
+| **流体板背景** | WebGL2 两 pass（quarter-res 流场注入 + 全分辨率显示），domain-warp 噪声 + 旋流迭代 + 三色混合。色相 0–360°、深浅 0–100%、不透明度可调；30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧 |
+| **粒子鲸鱼** | 采样本插件自己的鲸鱼 path 得 60×60 亮度图，去孤立点后逐粒子按双光源着色、`lighter` 混合、带尾摆与散射聚合 |
+| **鼠标辉光** | 输入卡、新会话按钮、「＋」珠上跟随指针的 radial 渐变形光，`rAF` 合并、document 级委托 |
+| **边缘淡出与接缝** | 上下 13px 淡出带 + 标题条与输入区接缝处的纯 blur 带（不填充、不加 mask）。滚动口按实测 `scrollport.top - header.top` 交叠到标题条下方 |
+| **子菜单** | 菜单/弹层玻璃（不透明度 0–100%，默认 96%）；hover 打开的子菜单在第一次点击时保持展开而不是立刻收起 |
+| **玻璃参数 15 项** | 磨砂度、会话薄纱、会话与页面两档模糊、子菜单不透明度、边缘淡出、接缝模糊、流体板与色调/深浅/不透明度、交互涟漪、粒子鲸鱼、鼠标辉光、子菜单点击保持。只在玻璃风格生效，工业风格下值照存 |
+
+玻璃风格下圆角回到 14 / 10 / 24px，所以工业侧那条全局 `border-radius: 0 !important` 被收窄成 `html[data-rill-industrial="on"]:not([data-rill-glass]) *`；`text-shadow: none` 同理（玻璃侧要留 1px 文字光晕）。
+
+![玻璃页签截图：磨砂度、会话薄纱、两档模糊、流体板、粒子鲸鱼等 15 项参数](docs/settings-glass.png)
+
+*`玻璃` 页签：材质 5 项 + 两个开关、流体 5 项、装饰 3 项。每个滑块右侧都有数字框，两者共用同一个写入路径。*
 
 ## 配色
 
@@ -81,15 +111,20 @@ node "<DSH 安装目录>/resources/app/runtime/primary-runtime/dependencies/pnpm
 
 ## 设置
 
-`设置 → Rill工业风皮肤`（`settings.section` 槽，`layout: "fill"`）：
+`设置 → Rill工业风皮肤`（`settings.section` 槽，`layout: "fill"`），顶部五个页签：
 
-- **主题配色** — 六色板，含色条预览
-- **外观** — 跟随系统 / 浅色 / 深色；四个区域各自的不透明度（左侧栏 / 右侧栏 / 底栏 / 会话标题条）；对话框透明度与模糊度；扫描质感开关
-- **分区** — 中栏只听「壁纸不透明度 / 壁纸模糊度」，任何侧栏滑块都碰不到它（这是本插件最容易被误解、也最花功夫的一条）
-- **壁纸** — URL 或本地文件、不透明度、模糊度、清除
-- **恢复默认**
+- **风格** — 工业 / 玻璃二选一
+- **配色** — 七套色板，含色条预览
+- **外观** — 跟随系统 / 浅色 / 深色；四个区域各自的不透明度（左侧栏 / 右侧栏 / 底栏 / 会话标题条）；对话框透明度与模糊度；扫描质感开关。这几条只在工业风格生效
+- **玻璃** — 材质 5 项 + 边缘淡出/接缝模糊、流体板 5 项、装饰 3 项（见上节）
+- **壁纸** — URL 或本地文件、不透明度、模糊度、清除；两套风格共用同一张图
+- **恢复默认** — 常驻底部
 
-设置写在 `localStorage["rill-industrial-skin:settings:v1"]`，不上传任何数据。
+页签选择与全部参数都写在本机，不上传任何数据。每个滑块右侧带一个数字框：两者共用同一条写入路径，不存在「拖了滑块数字框不跟」或反过来的不同步。
+
+**分区** — 中栏只听「壁纸不透明度 / 壁纸模糊度」，任何侧栏滑块都碰不到它（这是本插件最容易被误解、也最花功夫的一条）。
+
+设置写在 `localStorage["rill-industrial-skin:settings:v1"]`，页签记在 `localStorage["rill-industrial-skin:panel-tab"]`。
 
 ## 结构
 
@@ -136,3 +171,5 @@ node tools/verify-palettes.cjs   # 七套配色 × 深浅两档，核对真正�
 ```
 
 第一个保证契约，第二个保证设置页不会白屏——静态检查发现不了组件里的 `ReferenceError`；第三个保证加新配色时原有几套的色值没被带偏（未声明 `accent2` 的主题必须精确回退到 `accent`，未声明 `ink` 的主题文字必须仍是纯白）。
+
+1.4.0 起第一个脚本跑两遍：工业态与玻璃态各一遍。玻璃态额外断言 29 个玻璃变量、rim 的 5 段、三个挂载层，以及**玻璃段的选择器必须全部带 `data-rill-glass`**——写漏门控会静默污染工业风格，这条断言就是为了让它在提交前就报错。第二个脚本逐个页签渲染，并断言「滑块数 == 数字框数」，防止两边写串。

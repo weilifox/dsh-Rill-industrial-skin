@@ -1,9 +1,9 @@
 {
   "name": "Rill Industrial Skin",
-  "description": "Industrial-electronics skin: deep blue rectilinear workspace, white type, whale wordmark, dual appearance, adjustable wallpaper and frosted glass.",
+  "description": "Industrial-electronics skin: deep blue rectilinear workspace, white type, whale wordmark, dual appearance, adjustable wallpaper and frosted glass; plus a switchable mica glass style.",
   "settings": {
     "title": "Rill Industrial Skin",
-    "subtitle": "industrial electronics · rectilinear · light/dark",
+    "subtitle": "industrial electronics · rectilinear or mica glass · light/dark",
     "palette": "Palette",
     "paletteHint": "Palettes rewrite structure and accent colours only; type stays white.",
     "appearance": "Appearance",

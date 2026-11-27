@@ -54,6 +54,8 @@ node "<DSH>/resources/app/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs
 
 所有规则的前缀是 `html[data-rill-industrial="on"]`。这个属性由 `paint()` 写入、`unpaint()` 移除。插件被禁用或卸载时属性消失，样式表即使残留也完全不命中。
 
+1.4.0 起多一道 `html[data-rill-glass="1"]`：它是玻璃风格的第二层门控，叠加在第一条之上，见 3.9。所有玻璃规则必须带它——`tools/harness.cjs` 里有一条断言专门检查这件事（`ungated: 0`），写漏会直接报错，因为漏门控的规则会静默污染工业风格。
+
 样式表本身带 `data-plugin="dsh-rill-industrial-skin"` 与 `data-plugin-css="skin"`，注入前判重，避免 HMR 或重复 apply 叠加多份。
 
 ### 3.2 变量
@@ -205,6 +207,64 @@ body::after   z-index:-1  扫描线   0° 细线 + 90° 网格
 
 `:active` 时位移 `+1px`、换成 `inset 0 2px 7px rgba(0,0,0,.55)`、落地投影归零——按下时真的压进去。选择器覆盖三条路径（`button[type=submit]`、`conversation.input.right > button`、`[data-rill-key=send]`），宿主换 DOM 结构时至少有一条还在。
 
+### 3.9 玻璃风格（第二道门控）
+
+玻璃不是「换一套配色」，是**第二套结构**。它有自己的门控属性，两套规则互不相干：
+
+```
+html[data-rill-industrial="on"][data-rill-glass="1"]   ← 玻璃
+html[data-rill-industrial="on"]:not([data-rill-glass]) ← 工业
+```
+
+`data-rill-glass` 由 `paint()` 按 `settings.style` 写入或移除，`unpaint()` 一并清掉。工业侧原来那两条全局重置因此必须收窄——不然它们会把玻璃的圆角全灭：
+
+```
+html[...="on"]:not([data-rill-glass]) *, *::before, *::after { border-radius: 0 !important }
+html[...="on"]:not([data-rill-glass]) * { text-shadow: none !important }
+```
+
+玻璃侧自己要 1px 文字光晕，所以 `text-shadow` 那条也不能漏 `:not()`。
+
+**`#root` 的层级是分叉的。** 工业版把壁纸画在 `#root` 下面的固定层里，于是 `#root` 要抬到 `z-index: 2` 才盖得住它；玻璃版必须在 transcript 与玻璃面**之间**插入 seam/fade 层，所以 `#root` 得降回 `position: static`：
+
+```
+工业  html[...] #root { position: relative; z-index: 2 }
+玻璃  html[data-rill-glass] #root { position: static !important; z-index: auto !important }
+```
+
+**三个「不能这么写」的约束**，都是踩出来的：
+
+1. **列容器不能自己挂 `backdrop-filter`。** 一挂，它同时成为 fixed 后代的 containing block 与 backdrop root——子元素的 blur 全部失效，别的插件挂的下拉框会被困在列里。所以薄纱画在 `[class*="centerCol"]::before` 上，容器本体只留 `position: relative; z-index: 0`。
+2. **滚动口不能挂 `mask-image`。** mask 会让 scroll 容器成为 sticky composer 的 backdrop root，输入卡的磨砂当场消失。上下淡出改用独立的 fixed 层（`[data-rill-fade]`）。
+3. **接缝带只做 blur。** 不加填充、不加 mask、不加渐变——它要做的只是把两层交界处那一小条糊掉。顶带高度取 `header.top - column.top`，底带贴 dock 底边，高度为 0 时自动隐藏。
+
+**输入区合并（A5）** 是这套里最容易写歪的一处。玻璃不能挂在 `[data-composer-card]` 自己身上（理由同第 1 条），挂在 `::before`：
+
+```
+[data-composer-card]        透明、无边框、无阴影、border-radius: 24px
+[data-composer-card]::before  玻璃面 + rim，24px
+[data-composer-card]::after   宿主那层装饰高光 → display: none
+合并态（:has([data-composer-dock])）
+  卡片::before   24px 24px 0 0，下边描边透明，只留 rim
+  dock::before   0 0 16px 16px 接上
+  [data-dsh-stats]  边框/底色/阴影/blur 全部归零，读作同一块面上的第二行
+```
+
+**`--rill-scroll-lift` 是收敛量，不是常量。** 滚动口用 `margin-top: calc(-1 * var(--rill-scroll-lift))` 交叠到浮动标题条下方，这个值由 `scrollport.top - header.top` 的**增量**累加得到：
+
+```
+applied = -parseFloat(scrollEl.style.marginTop)
+delta   = scrollEl.getBoundingClientRect().top - headerEl.getBoundingClientRect().top
+|delta| < 1  → 不写（避免和 ResizeObserver 互相触发）
+否则          → next = max(0, applied + delta)
+```
+
+直接读差值写绝对值会抖：写完之后布局又变，下一次读到的已经不是原来的差值。
+
+**流体板的站点策略照抄上游**：触摸设备（`(hover: none), (pointer: coarse)`）与 Windows 不注册鼠标 feed。本机就是 Windows，所以流体板只做自走，交互靠按钮涟漪（`startRipples` 调 `fluid.stir()`）。有壁纸时流体层插在壁纸**之前**——壁纸优先，流体板只是兜底背景。
+
+**性能约束**：流体 30fps、`dpr` 上限 1.5、流场只有 1/4 分辨率；鲸鱼 30fps、`dpr` 上限 1.5、粒子固定 60×60 采样（约 500–900 个点）；`prefers-reduced-motion` 时两者都只渲一帧。辉光用 document 级事件委托 + rAF 合并，不逐元素绑监听。
+
 ## 4. 明暗跟随
 
 优先级：手动 `light`/`dark` > 宿主标记 > OS 偏好。
@@ -226,11 +286,19 @@ storage 事件      多标签页同步
 `localStorage["rill-industrial-skin:settings:v1"]`，单键存整对象：
 
 ```js
-{ theme, mode,
+{ theme, mode, style,
   alphaSide, alphaRight, alphaBottom, alphaHeader,
   glassAlpha, glassBlur,
-  wallpaper, wallpaperOpacity, wallpaperBlur, scanlines }
+  // 玻璃风格（1.4.0）
+  frost, veil, blurChat, blurPages, menuOpacity, edgeFade, seams,
+  fluid, fluidHue, fluidDepth, fluidOpacity, ripples,
+  whale, spotlight, menuHold,
+  wallpaper, wallpaperOpacity, wallpaperBlur, scanlines, paperGrain }
 ```
+
+`style` 是 `'industrial'` 或 `'glass'`；玻璃那一组字段在工业风格下也照常存盘，只是不参与绘制——所以切风格是即时的，不需要重填参数。
+
+设置页当前的页签单独存 `localStorage["rill-industrial-skin:panel-tab"]`（`style` / `palette` / `appearance` / `glass` / `wallpaper`）。它是纯 UI 状态，和上面那个对象分开存：里面的值不在 `TABS` 里就回落到 `style`，不会因为旧键名残留而白屏。
 
 `readStore()` 每次 `{...DEFAULTS, ...parsed}` 合并，所以新增字段在老配置上自动取默认值。`writeStore` 包 try/catch：私密模式或配额超限时只丢持久化，不打断实时预览。
 
@@ -263,3 +331,9 @@ key: {
 | 壁纸不显示 | `--rill-wallpaper` 是否为 `none`；`--rill-wallpaper-opacity` 是否为 0；data URL 是否过大被 `writeStore` 丢弃 |
 | 深浅不跟随 | `mode` 是否被手动锁成 `light`/`dark`；宿主 `body[data-ds-dark-theme]` 是否存在 |
 | 毛玻璃没效果 | 该引擎是否支持 `backdrop-filter`；卡片背后是否真有内容（壁纸被关掉时会看起来像纯色块） |
+| 切到玻璃但毫无变化 | `document.documentElement.getAttribute('data-rill-glass')` 是否为 `1`；若为 `null` 说明 `settings.style` 没写进去（看 `localStorage["rill-industrial-skin:settings:v1"]` 里的 `style` 键） |
+| 玻璃有了但圆角全灭 | 两条全局重置有没有漏 `:not([data-rill-glass])`；`tools/harness.cjs` 的 `rim layers: 5` 与 `ungated: 0` 两行能直接指出来 |
+| 玻璃态背景一片黑/一片纯色 | 流体板 canvas 是否创建（`#rill-fluid-canvas`）；WebGL2 不可用时它是空的，属预期——改配壁纸或纯色 |
+| 输入卡与状态栏之间有条缝 | `[data-dsh-inputbar]` 下是否真有 `[data-composer-dock]`；合并态靠 `:has([data-composer-dock])`，宿主换结构时这条会失效 |
+| 滚动时标题条上下跳 | `--rill-scroll-lift` 是否收敛（反复变大说明 `|delta| < 1` 那道闸没生效） |
+| 侧栏里的弹窗位置偏左 | 侧栏自己的 `::before` blur 有没有在 `:has([role="dialog"])` 时关掉 |
