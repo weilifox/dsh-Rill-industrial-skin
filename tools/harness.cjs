@@ -226,7 +226,11 @@ check(missing.length === 0, 'industrial vars missing', missing.join(','));
 console.log('root attr:', a.html._attrs['data-rill-industrial'], '| theme:', a.html._attrs['data-rill-industrial-theme'], '| mode:', a.html._attrs['data-rill-industrial-mode']);
 check(a.html._attrs['data-rill-industrial'] === 'on', 'industrial root attr not set');
 check(!('data-rill-glass' in a.html._attrs), 'glass attr leaked into the industrial default');
-console.log('label-primary pinned white:', a.vars['--dsw-alias-label-primary']);
+// --dsw-alias-* tokens live in the stylesheet text (the host declares them on
+// body), not on html.style, so they can never show up in a.vars.
+const pinCount = (cssText.match(/--dsw-alias-label-primary:\s*var\(--rill-ink\)/g) || []).length;
+console.log('label-primary pinned to --rill-ink:', pinCount, 'declaration(s) in the stylesheet');
+check(pinCount >= 2, 'label-primary is not pinned on both html and body');
 
 // The conversation header band: the slot anchor is display:contents, so the
 // paint has to land on the <header> element inside it. The class hash has no
