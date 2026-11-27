@@ -162,14 +162,17 @@ MIT
 
 ## 自检
 
-发布前跑这三个脚本（纯 Node，无依赖、不需要浏览器）：
+发布前跑这四个脚本：
 
 ```bash
-node tools/harness.cjs           # 槽注册 / 样式注入 / 变量写入 / 卸载清理
-node tools/render-settings.cjs   # 真渲染设置页，抓渲染期抛错
+node tools/harness.cjs           # 槽注册 / 样式注入 / 变量写入 / 卸载清理（工业 + 玻璃两遍）
+node tools/render-settings.cjs   # 真渲染设置页，逐页签抓渲染期抛错
 node tools/verify-palettes.cjs   # 七套配色 × 深浅两档，核对真正落到页面的色值
+node tools/browser-check.cjs     # 真 Chromium 里跑一遍玻璃风格，读回计算样式与像素
 ```
 
-第一个保证契约，第二个保证设置页不会白屏——静态检查发现不了组件里的 `ReferenceError`；第三个保证加新配色时原有几套的色值没被带偏（未声明 `accent2` 的主题必须精确回退到 `accent`，未声明 `ink` 的主题文字必须仍是纯白）。
+前三个是纯 Node，无依赖、不需要浏览器。第一个保证契约，第二个保证设置页不会白屏——静态检查发现不了组件里的 `ReferenceError`；第三个保证加新配色时原有几套的色值没被带偏（未声明 `accent2` 的主题必须精确回退到 `accent`，未声明 `ink` 的主题文字必须仍是纯白）。
 
 1.4.0 起第一个脚本跑两遍：工业态与玻璃态各一遍。玻璃态额外断言 29 个玻璃变量、rim 的 5 段、三个挂载层，以及**玻璃段的选择器必须全部带 `data-rill-glass`**——写漏门控会静默污染工业风格，这条断言就是为了让它在提交前就报错。第二个脚本逐个页签渲染，并断言「滑块数 == 数字框数」，防止两边写串。
+
+第四个脚本需要有 Chromium（自动找 Playwright 的 `chrome-headless-shell`，也可用 `RILL_CHROME=/path/to/chrome` 指定）。它把真插件 boot 进一个手搭的宿主骨架，逐条读 `getComputedStyle(el, '::before')` 回来的真值，再验四个行为面：辉光跟着指针、hover 打开的子菜单不被第一次点击收起、接缝带在空 gutter 时隐藏、鲸鱼真画出了像素。**它替不了人眼，但能替掉「我以为改了」**。
