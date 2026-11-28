@@ -1,6 +1,6 @@
 {
   "name": "dsh-rill-industrial-skin",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Seven desaturated palettes — 黛蓝 / 宋青 / 橙青 / 深蓝 / 粉霞 / 暮紫 / 赭笺 — and two appearance styles: industrial (fully rectilinear) and glass (mica glass with veil, rim recipe, merged composer dock, fluid plate, particle whale and cursor glow). Palette never touches text colour, except 赭笺, the one paper palette that flips the type to ink so it stays readable.",
   "type": "module",
   "main": "lib/index.js",

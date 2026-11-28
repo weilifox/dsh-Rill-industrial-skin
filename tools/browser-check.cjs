@@ -88,10 +88,17 @@ html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#0d13
 <div id="root">
  <div class="frame" data-rill-probe="frame" style="height:100%;display:flex;flex-direction:column">
   <div class="bottomRow" data-shell-bottom style="display:flex;flex:1;min-height:0">
-   <div class="sidebarCol" data-slot="sidebar" style="width:254px;flex:0 0 254px">
-    <div class="page" style="padding:10px 8px;height:100%;box-sizing:border-box">
-     <div data-rill-surface style="padding:9px 12px;margin-bottom:12px;font-size:12px">新会话</div>
-     <div role="treeitem" aria-selected="true" style="padding:8px 10px;font-size:12px">会话 A</div>
+   <div class="sidebarCol" style="width:254px;flex:0 0 254px">
+    <div data-slot="sidebar" style="display:contents">
+     <!-- The host paints its own opaque pane here (real one: div.wtg9ga_root
+          .wtg9ga_quietBars, rgba(11,17,27,0.9)). Leaving it in the stub is what
+          keeps us honest: without clearing it the veil dial cannot be seen. -->
+     <div class="hostPane" style="width:100%;height:100%;background:rgba(11,17,27,0.9)">
+     <div class="page" style="padding:10px 8px;height:100%;box-sizing:border-box">
+      <div data-rill-surface style="padding:9px 12px;margin-bottom:12px;font-size:12px">新会话</div>
+      <div role="treeitem" aria-selected="true" style="padding:8px 10px;font-size:12px">会话 A</div>
+     </div>
+     </div>
     </div>
    </div>
    <div class="centerCol" data-slot="main" data-phase="active" style="flex:1;min-width:0;display:flex;flex-direction:column;position:relative">
@@ -172,7 +179,15 @@ setTimeout(() => {
     wallEl && fluidEl ? 'fluid follows wall in DOM' : 'missing layer');
 
   // --- computed glass surfaces -------------------------------------------
-  const side = css('[data-slot="sidebar"]', '::before');
+  // The slot anchor is display:contents — it has no box, so a plate hung on it
+  // can never paint. Read the plate off the column, which is the real element.
+  const side = css('.sidebarCol', '::before');
+  const slotBox = (() => {
+    const el = document.querySelector('[data-slot="sidebar"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { display: getComputedStyle(el).display, w: Math.round(r.width) };
+  })();
   const veil = css('.centerCol', '::before');
   const card = css('[data-composer-card]', '::before');
   const dock = css('[data-composer-dock]', '::before');
@@ -183,6 +198,17 @@ setTimeout(() => {
   ok('sidebar sheet is its own token, not the shared card sheet',
     side.backgroundColor !== card.backgroundColor, side.backgroundColor + ' vs card ' + card.backgroundColor);
   ok('sidebar blurs on its own dial', /blur/.test(side.backdropFilter), side.backdropFilter);
+  // Guard the bug that shipped in 1.4.2: the slot anchor has no box, so
+  // anything painted on it is invisible no matter what the computed style says.
+  ok('slot anchor really is a zero-size wrapper',
+    !!slotBox && slotBox.display === 'contents' && slotBox.w === 0,
+    slotBox ? 'display=' + slotBox.display + ' w=' + slotBox.w : 'slot missing');
+  // Guard the bug that shipped in 1.4.3's first pass: the host paints an opaque
+  // pane inside the column, which sits above the plate and swallows the veil.
+  const pane = document.querySelector('.hostPane');
+  const paneBg = pane ? getComputedStyle(pane).backgroundColor : 'missing';
+  ok('host sidebar pane is cleared so the veil shows through',
+    !!pane && /rgba?\\([^)]*,\\s*0\\)|transparent/.test(paneBg), paneBg);
   const head = css('[data-rill-chrome="1"]', '::before');
   ok('header card overhangs its host so no sliver leaks',
     px(head.left) <= 13 && px(head.right) <= 13 && px(head.top) <= 4,
@@ -260,6 +286,9 @@ setTimeout(() => {
       for (let i = 3; i < data.length; i += 4) if (data[i] > 8) lit++;
     }
     ok('particle whale painted', !!whale && lit > 500, whale ? whale.width + 'x' + whale.height + ' lit=' + lit : 'no canvas');
+    // Shrinking the dot is only safe while the sample count stays high: at
+    // 60x60 with sub-pixel dots the shoal reads as noise, not as the mark.
+    ok('whale shoal stays dense enough to read as the mark', lit > 8000, 'lit=' + lit);
     const fluid = document.querySelector('#rill-fluid-canvas');
     ok('fluid board carries an opacity dial',
     Number(css('#rill-fluid-layer').opacity) > 0,

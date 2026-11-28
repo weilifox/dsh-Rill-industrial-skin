@@ -263,7 +263,9 @@ delta   = scrollEl.getBoundingClientRect().top - headerEl.getBoundingClientRect(
 
 **流体板的站点策略照抄上游**：触摸设备（`(hover: none), (pointer: coarse)`）与 Windows 不注册鼠标 feed。本机就是 Windows，所以流体板只做自走，交互靠按钮涟漪（`startRipples` 调 `fluid.stir()`）。流体层挂在壁纸**之后**（两者同为负 z-index，DOM 顺序决定先后）：开启即覆盖壁纸，关闭才露出用户自己的图。这条在 1.4.2 之前是反的，开关的语义也就跟着反了。
 
-**性能约束**：流体 30fps、`dpr` 上限 1.5、流场只有 1/4 分辨率；鲸鱼 30fps、`dpr` 上限 1.5、粒子固定 60×60 采样（约 500–900 个点）；`prefers-reduced-motion` 时两者都只渲一帧。辉光用 document 级事件委托 + rAF 合并，不逐元素绑监听。
+**性能约束**：流体 30fps、`dpr` 上限 1.5、流场只有 1/4 分辨率；鲸鱼 30fps、`dpr` 上限 1.5、100×100 采样（约 3.2k 个点）；`prefers-reduced-motion` 时两者都只渲一帧。辉光用 document 级事件委托 + rAF 合并，不逐元素绑监听。
+
+**鲸鱼的粒子尺寸与密度是一对，不能单独动。** 1.4.3 把方块改成圆点，尺寸保持原值（`0.06 * scale * dpr`）。中途试过把点压到 2.5px、同时把采样网格从 60×60 提到 100×100（约 3.2k 点）来补密度，观感仍然偏稀，最后回到原尺寸、只留形状改动——结论是**这颗鲸鱼的可读性主要靠点的大小，不是点的数量**。`tools/browser-check.cjs` 用 `lit > 8000` 钉住下限，真正的判据还是人眼。
 
 ### 3.10 宿主盖章
 
