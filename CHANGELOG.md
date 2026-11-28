@@ -8,8 +8,10 @@
 - **会话标题条玻璃** `inset: 4px 13px 0` → `inset: 0 13px 0 0`，圆角从四角 14px 改成只有右侧两角。左侧贴住侧栏玻璃板，顶部贴到窗口上边。
 - **接缝只画一条线**：两块原本各自带 1px 描边，贴在一起就是双线。新增 `--rill-rim-edge`（`inset -1px 0 0`），侧栏与标题条的玻璃改用这条只在朝内容那一侧画的边；标题条的 `border` 整条去掉。
 - 真机复测（1440×900）：侧栏 `x=0..6 @ y=400` 全是玻璃本色、`y=0..4` 与 `y=896..899` 无空隙；标题条 `y=0..3 @ x=600` 直接是玻璃；接缝处 x=279 只有一条高光、x≥280 立刻是标题条底色。
-- `tools/browser-check.cjs` 新增三条：`sidebar plate is flush on all four edges`、`sidebar plate squares off where the header card meets it`、`header card is flush left and top, only the right side floats`、`header card draws one edge instead of a full outline`；`tools/harness.cjs` 增加 `--rill-rim-edge`（必须是单层 `inset`）。当前 36 项全过。
-- `docs/glass.png` 换成这一版实拍。
+- `tools/browser-check.cjs` 新增四条：`sidebar plate is flush on all four edges`、`sidebar plate squares off where the header card meets it`、`header card is flush left and top, only the right side floats`、`header card draws one edge instead of a full outline`；`tools/harness.cjs` 增加 `--rill-rim-edge`（必须是单层 `inset`）。当前 36 项全过。
+- `docs/glass.png` 换成这一版实拍（1600×952，玻璃态首页：侧栏整块玻璃 + 壁纸背景 + 合并后的输入卡）。
+- 新增 `docs/settings-style.png`（941×602）：`风格` 页签的实拍，外观风格二选一 —— 这是 1.4.0 起的主入口，之前 README 里只有配色页签的图。
+- `README.md` 修正「壁纸独立成层」那条：原写 `body::before` / `body::after`，实际是 `div#rill-industrial-wall` 固定层 + 叠在上面的 `repeating-linear-gradient` 扫描线；「结构」补 `tools/` 与 `docs/` 的完整清单。
 
 ## 1.4.4
 

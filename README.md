@@ -12,9 +12,13 @@
 
 *设置页（`设置 → Rill工业风皮肤`）：开关、七套低饱和配色、五个页签。*
 
-![玻璃风格实机截图：侧栏整块圆角玻璃、浮起标题条、输入区与状态栏合并成一块、流体板背景](docs/glass.png)
+![风格页签截图：外观风格二选一，工业与玻璃](docs/settings-style.png)
 
-*玻璃风格：`风格 → 玻璃`。侧栏与标题条各自浮成一块 14px 圆角玻璃板，输入卡与状态栏合并成一整块（上 24px、下 16px 收口），背景是实时流体板。*
+*`风格` 页签：外观风格二选一。「工业」是原有的直角硬边外观，「玻璃」是云母玻璃复刻；配色与壁纸两套共用。*
+
+![玻璃风格实机截图：侧栏整块玻璃、壁纸背景、输入卡与状态栏合并成一整块玻璃](docs/glass.png)
+
+*玻璃风格：`风格 → 玻璃`。侧栏板四边贴到窗口边缘、四角直角；会话标题条那块玻璃左侧与顶部也贴边，两块相接处只画一条边（`--rill-rim-edge`）。输入卡与状态栏合并成一整块（上 24px、下 16px 收口），背景透出壁纸与流体板。*
 
 ---
 
@@ -139,7 +143,14 @@ dsh-rill-industrial-skin/
 │   └── client.js         # 全部实现：CSS 变量层 / 注入样式 / 字标 / 设置页
 ├── locale/{zh,en}.json
 ├── icon.svg
+├── tools/               # 四个自检脚本（harness / render-settings / verify-palettes / browser-check）
 └── docs/
+    ├── preview.png          # 工业态实机
+    ├── settings.png         # 设置页 · 配色页签
+    ├── settings-style.png   # 设置页 · 风格页签（工业 / 玻璃）
+    ├── settings-glass.png   # 设置页 · 玻璃页签（17 项）
+    ├── glass.png            # 玻璃态实机
+    └── DETAIL.md            # 实现细节
 ```
 
 浏览器半边是单文件、零构建：一个 `<style data-plugin="dsh-rill-industrial-skin">`、一组写在 `html` 与 `html body` 上的 CSS 变量（宿主的 `--dsw-alias-*` 声明在 body，只覆盖 html 不会生效）、三个槽注册。没有打包步骤，`git clone` + `pnpm add "link:..."` 即可用。
@@ -147,7 +158,7 @@ dsh-rill-industrial-skin/
 ### 实现要点
 
 - **只改结构色**：`--dsw-alias-label-*` 一类文字 token 被显式钉成白色，调色板只写 `bg / layer / border / brand / button-fill / interactive`。所以"配色不影响字体"是构造上的，不靠过滤。
-- **壁纸独立成层**：`body::before` 承载壁纸、`body::after` 承载扫描线，两者都是 `position: fixed` 的负 z-index 层。这样壁纸与宿主自己的背景实现完全解耦。
+- **壁纸独立成层**：往 body 插一个真实的固定图层 `div#rill-industrial-wall`（`position: fixed; inset: -8px; z-index: 1`，扫描线作为叠在它上面的 `repeating-linear-gradient`），工业态再把 `#root` 抬到 `z-index: 2` 盖住它；玻璃态则把 `#root` 降回 `position: static`，让壁纸、流体板与接缝带落在同一套负 z-index 里。这样壁纸与宿主自己的背景实现完全解耦。
 - **明暗跟随**：`MutationObserver` 监听 `data-ds-dark-theme` / `class`，`matchMedia` 监听系统偏好，`storage` 事件同步多标签页；全部随 `ctx.effect` 清理。
 - **可调不透明度是真透明**：降低某个区域的不透明度会把它的底色向背景淡出（`rgba` alpha），而不是降低整体 `opacity`——后者会把白字一起变淡。
 
