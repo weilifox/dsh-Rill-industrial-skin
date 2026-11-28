@@ -297,18 +297,48 @@ setTimeout(() => {
       !!fluid && fluid.width >= window.innerWidth && fluid.height >= window.innerHeight,
       fluid ? fluid.width + 'x' + fluid.height : 'no canvas');
 
-    // --- teardown --------------------------------------------------------
-    try {
-      if (window.__TD__) window.__TD__();
-      ok('teardown cleans up',
-        document.documentElement.getAttribute('data-rill-glass') === null &&
-        !document.getElementById('rill-fluid-layer') &&
-        !document.getElementById('rill-whale-holder'));
-    } catch (e) {
-      ok('teardown cleans up', false, 'threw ' + e.message);
-    }
+    // --- cursor halo over the whale ---------------------------------------
+    // Runs later than the rest: the shoal assembles over 2.5s, and the halo is
+    // scaled by the assembly factor, so measuring at ~1s reads almost nothing.
+    const alphaSum = () => {
+      const c = document.querySelector('#rill-whale-holder canvas');
+      if (!c) return 0;
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let i = 3; i < d.length; i += 4) sum += d[i];
+      return sum;
+    };
+    const holder = document.getElementById('rill-whale-holder');
+    const hrect = holder.getBoundingClientRect();
+    // Park the pointer far away first so the baseline has no halo in it.
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 1, clientY: 1 }));
 
-    document.getElementById('out').textContent = out.join('\\n');
+    setTimeout(() => {
+      const before = alphaSum();
+      window.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: Math.round(hrect.left + hrect.width * 0.45),
+        clientY: Math.round(hrect.top + hrect.height * 0.5),
+      }));
+      setTimeout(() => {
+        const after = alphaSum();
+        ok('whale brightens under the cursor', before > 0 && after > before * 1.2,
+          'alpha sum ' + before + ' -> ' + after + ' (' + (before ? Math.round((after / before - 1) * 100) : 0) + '%)');
+
+        // --- teardown ------------------------------------------------------
+        try {
+          if (window.__TD__) window.__TD__();
+          ok('teardown cleans up',
+            document.documentElement.getAttribute('data-rill-glass') === null &&
+            !document.getElementById('rill-fluid-layer') &&
+            !document.getElementById('rill-whale-holder'));
+        } catch (e) {
+          ok('teardown cleans up', false, 'threw ' + e.message);
+        }
+
+        document.getElementById('out').textContent = out.join('\\n');
+      }, 700);
+    }, 2600);
   }, 260);
 }, 800);
 </script></body></html>`;
