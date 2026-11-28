@@ -1,6 +1,6 @@
 # Rill Industrial Skin
 
-> 工业电子风格的 DeepSeek Harness 皮肤：全直角、深蓝工作区、白色字体、鲸鱼字标、双外观、可调壁纸与毛玻璃。1.4.0 起同一份实现里另带一套**云母玻璃**风格可切换；1.4.1 起玻璃侧在真实宿主（不是手搭骨架）里逐项核过计算样式。1.4.4 把粒子鲸鱼退回最初的画法，只额外加了一圈鼠标掠过时的局部提亮。
+> 工业电子风格的 DeepSeek Harness 皮肤：全直角、深蓝工作区、白色字体、鲸鱼字标、双外观、可调壁纸与毛玻璃。1.4.0 起同一份实现里另带一套**云母玻璃**风格可切换；1.4.1 起玻璃侧在真实宿主（不是手搭骨架）里逐项核过计算样式。1.4.4 把粒子鲸鱼退回最初的画法，只额外加了一圈鼠标掠过时的局部提亮。1.4.5 让侧栏板与会话标题条两块玻璃都贴到窗口边缘，接缝上只留一条线。
 >
 > An industrial-electronics skin for DeepSeek Harness: rectilinear chrome, deep blue workspace, white type, whale wordmark, dual appearance, adjustable wallpaper and frosted glass. Since 1.4.0 it ships a second, switchable **mica glass** style from the same build; since 1.4.1 that glass side is verified against a real host, not a hand-built skeleton.
 
@@ -43,7 +43,7 @@
 | **薄纱会话区** | 会话列本身透明，`::before` 铺一层 `--rill-veil` 做薄纱并挂 `backdrop-filter`。列容器自身不挂 blur——它一旦带 `backdrop-filter` 就同时成为 fixed 后代的 containing block 和 backdrop root，子元素的模糊会全部失效 |
 | **统一边缘配方** | `--rill-rim`：1px 描边 + 左上高光 + 右下暗边 + 上下两段 6px 内阴影，共 5 段；浅底与深底各一套取值。所有玻璃面共用它，所以一整屏的边缘读起来是同一种材质 |
 | **输入区合并** | `[data-composer-card]` 与它的 `dock` 合成一整块连续玻璃：卡片只留上两个 24px 圆角、下边描边透明，dock 接下两个 16px 圆角；状态栏的边框、底色、阴影、blur 全部归零 |
-| **侧栏玻璃板** | 左侧栏整块浮成 14px 圆角玻璃，薄纱与模糊度独立可调（`--rill-side-veil` / `--rill-blur-side`，默认 72% / 18px），选中行是「果冻块」（`scale(1.012)` + 四段内阴影 + 向左 2px 强调条 + 0.46s 弹入），不是填充行 |
+| **侧栏玻璃板** | 左侧栏整块浮成 14px 圆角玻璃，薄纱与模糊度独立可调（`--rill-side-veil` / `--rill-blur-side`，默认 72% / 18px）；玻璃板四边贴到窗口边缘、四个角为直角；会话标题条那块玻璃左侧与顶部也贴边，选中行是「果冻块」（`scale(1.012)` + 四段内阴影 + 向左 2px 强调条 + 0.46s 弹入），不是填充行 |
 | **流体板背景** | WebGL2 两 pass（quarter-res 流场注入 + 全分辨率显示），domain-warp 噪声 + 旋流迭代 + 三色混合。色相 0–360°、深浅 0–100%、不透明度三档可调；画在壁纸之上一层，开关关闭即露出自己的壁纸。30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧 |
 | **粒子鲸鱼** | 采样本插件自己的鲸鱼 path 得 60×60 亮度图，去孤立点后逐粒子按双光源着色、`lighter` 混合、带尾摆与散射聚合；**鼠标掠过时附近粒子会局部提亮** |
 | **鼠标辉光** | 输入卡、新会话按钮、「＋」珠上跟随指针的 radial 渐变形光，`rAF` 合并、document 级委托 |
@@ -177,6 +177,6 @@ node tools/browser-check.cjs     # 真 Chromium 里跑一遍玻璃风格，读�
 
 1.4.0 起第一个脚本跑两遍：工业态与玻璃态各一遍。玻璃态额外断言 29 个玻璃变量、rim 的 5 段、三个挂载层，以及**玻璃段的选择器必须全部带 `data-rill-glass`**——写漏门控会静默污染工业风格，这条断言就是为了让它在提交前就报错。第二个脚本逐个页签渲染，并断言「滑块数 == 数字框数」，防止两边写串。
 
-第四个脚本需要有 Chromium（自动找 Playwright 的 `chrome-headless-shell`，也可用 `RILL_CHROME=/path/to/chrome` 指定）。它把真插件 boot 进一个手搭的宿主骨架，逐条读 `getComputedStyle(el, '::before')` 回来的真值，再验五个行为面：辉光跟着指针、hover 打开的子菜单不被第一次点击收起、接缝带在空 gutter 时隐藏、鲸鱼真画出了像素、鼠标压上去时鲸鱼的像素确实变亮（alpha 总和至少 +20%）。骨架里刻意**不带任何 `data-rill-*` 钩子**（侧栏还照抄了宿主那层不透明底，不清理它薄纱滑块就是死控件）——插件必须靠 `stampHost()` 自己找盒子盖章，找错了这 33 项里就有四条会红。**它替不了人眼，但能替掉「我以为改了」**。
+第四个脚本需要有 Chromium（自动找 Playwright 的 `chrome-headless-shell`，也可用 `RILL_CHROME=/path/to/chrome` 指定）。它把真插件 boot 进一个手搭的宿主骨架，逐条读 `getComputedStyle(el, '::before')` 回来的真值，再验五个行为面：辉光跟着指针、hover 打开的子菜单不被第一次点击收起、接缝带在空 gutter 时隐藏、鲸鱼真画出了像素、鼠标压上去时鲸鱼的像素确实变亮（alpha 总和至少 +20%）。骨架里刻意**不带任何 `data-rill-*` 钩子**（侧栏还照抄了宿主那层不透明底，不清理它薄纱滑块就是死控件）——插件必须靠 `stampHost()` 自己找盒子盖章，找错了这 36 项里就有四条会红。**它替不了人眼，但能替掉「我以为改了」**。
 
 1.4.1 的教训值得单记一笔：1.4.0 的四条缺陷（接缝带被撑满整屏把正文糊掉、标题条没被标记、借用了别的插件运行时盖的属性名、输入卡与状态栏当成父子）**全都通不过骨架页的检测**，因为骨架是照着我自己的假设搭的。发现它们靠的是起一个真实 web 宿主（临时 profile）＋ CDP 连着 Chromium 逐层 bisect。自检脚本从此改成「桩表单里一个 `data-rill-*` 都不给」。

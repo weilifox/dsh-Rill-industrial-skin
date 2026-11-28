@@ -191,8 +191,18 @@ setTimeout(() => {
   const veil = css('.centerCol', '::before');
   const card = css('[data-composer-card]', '::before');
   const dock = css('[data-composer-dock]', '::before');
-  ok('sidebar plate is glass', /rgba?\\(/.test(side.backgroundColor) && px(side.borderTopLeftRadius) === 14 && /blur/.test(side.backdropFilter),
-    side.backgroundColor + ' r=' + px(side.borderTopLeftRadius) + ' f=' + side.backdropFilter);
+  ok('sidebar plate is glass', /rgba?\\(/.test(side.backgroundColor) && /blur/.test(side.backdropFilter),
+    side.backgroundColor + ' r=' + px(side.borderTopRightRadius) + ' f=' + side.backdropFilter);
+  // The header card now meets this pane along its whole top edge, so both are
+  // square there — a rounded corner would leave a wedge-shaped notch.
+  ok('sidebar plate squares off where the header card meets it',
+    px(side.borderTopRightRadius) === 0 && px(side.borderBottomRightRadius) === 0,
+    'tr=' + px(side.borderTopRightRadius) + ' br=' + px(side.borderBottomRightRadius));
+  // The plate must reach every edge of the column: the user reads a floating
+  // card with a visible margin as "the glass stops short".
+  ok('sidebar plate is flush on all four edges',
+    px(side.top) === 0 && px(side.left) === 0 && px(side.right) === 0 && px(side.bottom) === 0,
+    'inset=' + px(side.top) + '/' + px(side.right) + '/' + px(side.bottom) + '/' + px(side.left));
   // The sidebar carries its own veil + blur dials, so its sheet must not be the
   // same token the composer card reads.
   ok('sidebar sheet is its own token, not the shared card sheet',
@@ -210,9 +220,17 @@ setTimeout(() => {
   ok('host sidebar pane is cleared so the veil shows through',
     !!pane && /rgba?\\([^)]*,\\s*0\\)|transparent/.test(paneBg), paneBg);
   const head = css('[data-rill-chrome="1"]', '::before');
-  ok('header card overhangs its host so no sliver leaks',
-    px(head.left) <= 13 && px(head.right) <= 13 && px(head.top) <= 4,
-    'l=' + px(head.left) + ' r=' + px(head.right) + ' t=' + px(head.top));
+  // 1.4.6: the card reaches the sidebar plate on the left and the window edge
+  // on top, so those two insets must be 0 — a margin there shows as a gap.
+  ok('header card is flush left and top, only the right side floats',
+    px(head.left) === 0 && px(head.top) === 0 && px(head.right) === 13 && px(head.bottom) === 0,
+    'inset=' + px(head.top) + '/' + px(head.right) + '/' + px(head.bottom) + '/' + px(head.left));
+  // The card draws no border box at all; its only edge is a single right-side
+  // inset shadow, so abutting plates never show a doubled 1px seam.
+  const insets = (head.boxShadow.match(/inset/g) || []).length;
+  ok('header card draws one edge instead of a full outline',
+    head.borderTopWidth === '0px' && head.borderRightWidth === '0px' && insets === 1,
+    'border=' + head.borderTopWidth + ' insetLayers=' + insets);
   ok('column veil blurs', /blur/.test(veil.backdropFilter),
     veil.backdropFilter + ' bg=' + veil.backgroundColor);
   ok('composer card 24px', px(card.borderTopLeftRadius) === 24 && /blur/.test(card.backdropFilter),

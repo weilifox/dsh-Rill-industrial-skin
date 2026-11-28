@@ -1,5 +1,16 @@
 # 变更记录
 
+## 1.4.5
+
+两块玻璃贴边。侧栏玻璃板原来是一块 `inset: 8px 0 8px 8px` 的浮动卡片，会话标题条那块是 `inset: 4px 13px 0`——四边都留缝，看着像「玻璃没铺满」。现在两块都贴到窗口边缘、上下、以及彼此的接缝上。
+
+- **侧栏玻璃板** `inset: 8px 0 8px 8px` → `inset: 0`，四个角全部改直角。贴窗口左缘时若留圆角，圆弧外那一条会露出更深的底色；上缘现在要与标题条相接，圆角会在接缝处留一个楔形缺口。
+- **会话标题条玻璃** `inset: 4px 13px 0` → `inset: 0 13px 0 0`，圆角从四角 14px 改成只有右侧两角。左侧贴住侧栏玻璃板，顶部贴到窗口上边。
+- **接缝只画一条线**：两块原本各自带 1px 描边，贴在一起就是双线。新增 `--rill-rim-edge`（`inset -1px 0 0`），侧栏与标题条的玻璃改用这条只在朝内容那一侧画的边；标题条的 `border` 整条去掉。
+- 真机复测（1440×900）：侧栏 `x=0..6 @ y=400` 全是玻璃本色、`y=0..4` 与 `y=896..899` 无空隙；标题条 `y=0..3 @ x=600` 直接是玻璃；接缝处 x=279 只有一条高光、x≥280 立刻是标题条底色。
+- `tools/browser-check.cjs` 新增三条：`sidebar plate is flush on all four edges`、`sidebar plate squares off where the header card meets it`、`header card is flush left and top, only the right side floats`、`header card draws one edge instead of a full outline`；`tools/harness.cjs` 增加 `--rill-rim-edge`（必须是单层 `inset`）。当前 36 项全过。
+- `docs/glass.png` 换成这一版实拍。
+
 ## 1.4.4
 
 粒子鲸鱼回滚。1.4.3 那版改得不对，这次退回 1.4.0 的原始画法，只额外加一圈「鼠标掠过时提亮」。

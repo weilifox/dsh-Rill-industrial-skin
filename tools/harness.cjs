@@ -270,6 +270,7 @@ const glassVars = [
   '--rill-fade-veil', '--rill-spot-color', '--rill-fluid-glow', '--rill-fluid-glow-2',
   '--rill-fluid-opacity', '--rill-side-veil', '--rill-blur-side',
   '--rill-halo', '--rill-focus', '--rill-select', '--rill-placeholder',
+  '--rill-rim-edge',
 ];
 const glassMissing = glassVars.filter((k) => !(k in b.vars));
 console.log('glass vars written:', glassVars.length - glassMissing.length, '/', glassVars.length,
@@ -280,6 +281,13 @@ check(glassMissing.length === 0, 'glass vars missing', glassMissing.join(','));
 const rimParts = String(b.vars['--rill-rim'] || '').split('inset').length - 1;
 console.log('rim layers:', rimParts);
 check(rimParts === 5, 'rim should carry 5 inset layers', String(rimParts));
+
+// Panes that abut the window edge or another pane draw a single edge instead of
+// the full outline — two abutting outlines read as a doubled seam.
+const edgeRim = String(b.vars['--rill-rim-edge'] || '');
+const edgeParts = edgeRim.split('inset').length - 1;
+console.log('edge rim:', edgeRim ? 'inset -1px 0 0 (1 layer)' : '(empty)');
+check(edgeParts === 1, 'edge rim should be a single right-edge layer', edgeRim);
 
 // Runtime pieces actually mounted.
 const ids = b.wallNodes.map((n) => n.id).filter(Boolean);

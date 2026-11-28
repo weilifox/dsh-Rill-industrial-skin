@@ -238,6 +238,10 @@ html[...="on"]:not([data-rill-glass]) * { text-shadow: none !important }
 2. **滚动口不能挂 `mask-image`。** mask 会让 scroll 容器成为 sticky composer 的 backdrop root，输入卡的磨砂当场消失。上下淡出改用独立的 fixed 层（`[data-rill-fade]`）。
 3. **接缝带只做 blur。** 不加填充、不加 mask、不加渐变——它要做的只是把两层交界处那一小条糊掉。顶带高度取 `header.top - column.top`，底带贴 dock 底边，高度为 0 时自动隐藏。
 
+**侧栏玻璃板挂在列上，且四边贴边、四角直角。** 挂载点必须是 `[class*="sidebarCol"]`（`[data-slot="sidebar"]` 是 `display:contents`，没有盒子）；`inset: 0` 让板子铺满整列，`border-radius: 0`。贴窗口左缘时若留圆角，圆弧外那一条会露出更深的底色；上缘自 1.4.5 起要与会话标题条的玻璃相接，圆角会在接缝处留一个楔形缺口——两个角都不能留。
+
+**贴在一起的两块玻璃只画一条边。** 侧栏板与会话标题条各自带 1px 描边时，贴在一起就是双线（实测接缝处会出现两条相隔 2px 的高光）。`--rill-rim-edge` 是只画朝内容那一侧的变体（`inset -1px 0 0 <edgeHi>`），这两块用它；标题条另外把 `border` 整条去掉，否则右侧描边会和 rim 叠成两条线。
+
 **输入区合并（A5）** 是这套里最容易写歪的一处。玻璃不能挂在 `[data-composer-card]` 自己身上（理由同第 1 条），挂在 `::before`：
 
 ```
