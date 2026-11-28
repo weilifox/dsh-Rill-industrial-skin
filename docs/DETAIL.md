@@ -261,7 +261,7 @@ delta   = scrollEl.getBoundingClientRect().top - headerEl.getBoundingClientRect(
 
 直接读差值写绝对值会抖：写完之后布局又变，下一次读到的已经不是原来的差值。
 
-**流体板的站点策略照抄上游**：触摸设备（`(hover: none), (pointer: coarse)`）与 Windows 不注册鼠标 feed。本机就是 Windows，所以流体板只做自走，交互靠按钮涟漪（`startRipples` 调 `fluid.stir()`）。有壁纸时流体层插在壁纸**之前**——壁纸优先，流体板只是兜底背景。
+**流体板的站点策略照抄上游**：触摸设备（`(hover: none), (pointer: coarse)`）与 Windows 不注册鼠标 feed。本机就是 Windows，所以流体板只做自走，交互靠按钮涟漪（`startRipples` 调 `fluid.stir()`）。流体层挂在壁纸**之后**（两者同为负 z-index，DOM 顺序决定先后）：开启即覆盖壁纸，关闭才露出用户自己的图。这条在 1.4.2 之前是反的，开关的语义也就跟着反了。
 
 **性能约束**：流体 30fps、`dpr` 上限 1.5、流场只有 1/4 分辨率；鲸鱼 30fps、`dpr` 上限 1.5、粒子固定 60×60 采样（约 500–900 个点）；`prefers-reduced-motion` 时两者都只渲一帧。辉光用 document 级事件委托 + rAF 合并，不逐元素绑监听。
 
@@ -324,7 +324,7 @@ storage 事件      多标签页同步
   alphaSide, alphaRight, alphaBottom, alphaHeader,
   glassAlpha, glassBlur,
   // 玻璃风格（1.4.0）
-  frost, veil, blurChat, blurPages, menuOpacity, edgeFade, seams,
+  frost, veil, blurChat, blurPages, menuOpacity, sideVeil, sideBlur, edgeFade, seams,
   fluid, fluidHue, fluidDepth, fluidOpacity, ripples,
   whale, spotlight, menuHold,
   wallpaper, wallpaperOpacity, wallpaperBlur, scanlines, paperGrain }
@@ -368,6 +368,8 @@ key: {
 | 切到玻璃但毫无变化 | `document.documentElement.getAttribute('data-rill-glass')` 是否为 `1`；若为 `null` 说明 `settings.style` 没写进去（看 `localStorage["rill-industrial-skin:settings:v1"]` 里的 `style` 键） |
 | 玻璃有了但圆角全灭 | 两条全局重置有没有漏 `:not([data-rill-glass])`；`tools/harness.cjs` 的 `rim layers: 5` 与 `ungated: 0` 两行能直接指出来 |
 | 玻璃态背景一片黑/一片纯色 | 流体板 canvas 是否创建（`#rill-fluid-canvas`）；WebGL2 不可用时它是空的，属预期——改配壁纸或纯色 |
-| 输入卡与状态栏之间有条缝 | `[data-dsh-inputbar]` 下是否真有 `[data-composer-dock]`；合并态靠 `:has([data-composer-dock])`，宿主换结构时这条会失效 |
+| 输入卡与状态栏之间有条缝 | 宿主里 `[data-composer-card]` 与 `[data-composer-dock]` 是**兄弟**，合并态必须写成 `div:has(> [data-composer-card]):has(> [data-composer-dock]) > [data-composer-card]::before`；改用任何后代选择器都会漏 |
 | 滚动时标题条上下跳 | `--rill-scroll-lift` 是否收敛（反复变大说明 `|delta| < 1` 那道闸没生效） |
 | 侧栏里的弹窗位置偏左 | 侧栏自己的 `::before` blur 有没有在 `:has([role="dialog"])` 时关掉 |
+| 侧栏文字看不清 | `--rill-side-veil`（默认 0.72）与 `--rill-blur-side`（默认 18px）是侧栏自己的两条；它们与会话卡的 `--rill-glass-card` / `--rill-blur` 已经分开 |
+| 开了流体板却看不见用户的壁纸 | 这是 1.4.2 之后的设计：流体层排在壁纸之后。关掉流体板才露出壁纸 |

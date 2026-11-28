@@ -162,10 +162,14 @@ setTimeout(() => {
   if (window.__ERR__) log('NOTE window errors | ' + window.__ERR__);
   ok('slots registered', window.__SLOTS__.length === 3, window.__SLOTS__.join(','));
   ok('glass gate set', document.documentElement.getAttribute('data-rill-glass') === '1');
+  const wallEl = document.getElementById('rill-industrial-wall');
+  const fluidEl = document.getElementById('rill-fluid-layer');
   ok('three layers mounted',
-    !!document.getElementById('rill-industrial-wall') &&
-    !!document.getElementById('rill-fluid-layer') &&
-    !!document.getElementById('rill-whale-holder'));
+    !!wallEl && !!fluidEl && !!document.getElementById('rill-whale-holder'));
+  ok('fluid board paints above the wallpaper',
+    !!wallEl && !!fluidEl &&
+    (wallEl.compareDocumentPosition(fluidEl) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    wallEl && fluidEl ? 'fluid follows wall in DOM' : 'missing layer');
 
   // --- computed glass surfaces -------------------------------------------
   const side = css('[data-slot="sidebar"]', '::before');
@@ -174,6 +178,15 @@ setTimeout(() => {
   const dock = css('[data-composer-dock]', '::before');
   ok('sidebar plate is glass', /rgba?\\(/.test(side.backgroundColor) && px(side.borderTopLeftRadius) === 14 && /blur/.test(side.backdropFilter),
     side.backgroundColor + ' r=' + px(side.borderTopLeftRadius) + ' f=' + side.backdropFilter);
+  // The sidebar carries its own veil + blur dials, so its sheet must not be the
+  // same token the composer card reads.
+  ok('sidebar sheet is its own token, not the shared card sheet',
+    side.backgroundColor !== card.backgroundColor, side.backgroundColor + ' vs card ' + card.backgroundColor);
+  ok('sidebar blurs on its own dial', /blur/.test(side.backdropFilter), side.backdropFilter);
+  const head = css('[data-rill-chrome="1"]', '::before');
+  ok('header card overhangs its host so no sliver leaks',
+    px(head.left) <= 13 && px(head.right) <= 13 && px(head.top) <= 4,
+    'l=' + px(head.left) + ' r=' + px(head.right) + ' t=' + px(head.top));
   ok('column veil blurs', /blur/.test(veil.backdropFilter),
     veil.backdropFilter + ' bg=' + veil.backgroundColor);
   ok('composer card 24px', px(card.borderTopLeftRadius) === 24 && /blur/.test(card.backdropFilter),
@@ -248,7 +261,10 @@ setTimeout(() => {
     }
     ok('particle whale painted', !!whale && lit > 500, whale ? whale.width + 'x' + whale.height + ' lit=' + lit : 'no canvas');
     const fluid = document.querySelector('#rill-fluid-canvas');
-    ok('fluid canvas sized to the viewport',
+    ok('fluid board carries an opacity dial',
+    Number(css('#rill-fluid-layer').opacity) > 0,
+    'opacity=' + css('#rill-fluid-layer').opacity);
+  ok('fluid canvas sized to the viewport',
       !!fluid && fluid.width >= window.innerWidth && fluid.height >= window.innerHeight,
       fluid ? fluid.width + 'x' + fluid.height : 'no canvas');
 

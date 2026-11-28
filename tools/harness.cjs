@@ -268,7 +268,8 @@ const glassVars = [
   '--rill-layer-1', '--rill-layer-2', '--rill-layer-3', '--rill-drop',
   '--rill-jelly-hi', '--rill-jelly-lo', '--rill-jelly-top', '--rill-jelly-bottom',
   '--rill-fade-veil', '--rill-spot-color', '--rill-fluid-glow', '--rill-fluid-glow-2',
-  '--rill-fluid-opacity', '--rill-halo', '--rill-focus', '--rill-select', '--rill-placeholder',
+  '--rill-fluid-opacity', '--rill-side-veil', '--rill-blur-side',
+  '--rill-halo', '--rill-focus', '--rill-select', '--rill-placeholder',
 ];
 const glassMissing = glassVars.filter((k) => !(k in b.vars));
 console.log('glass vars written:', glassVars.length - glassMissing.length, '/', glassVars.length,
@@ -284,6 +285,13 @@ check(rimParts === 5, 'rim should carry 5 inset layers', String(rimParts));
 const ids = b.wallNodes.map((n) => n.id).filter(Boolean);
 console.log('mounted layers:', ids.join(', ') || '(none)');
 check(ids.includes('rill-fluid-layer'), 'fluid layer not mounted in glass mode');
+
+// The board is a foreground wash: it must paint AFTER the wallpaper in DOM
+// order, or switching it on could never cover the user's own image.
+const wallAt = ids.indexOf('rill-industrial-wall');
+const fluidAt = ids.indexOf('rill-fluid-layer');
+console.log('backdrop order:', ids.join(' < '));
+check(wallAt !== -1 && fluidAt > wallAt, 'fluid layer is not stacked above the wallpaper');
 check(ids.includes('rill-whale-holder'), 'whale holder not mounted in glass mode');
 
 // Every rule in the glass section that restyles the host chrome must be gated

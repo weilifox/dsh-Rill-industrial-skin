@@ -1,5 +1,15 @@
 # 变更记录
 
+## 1.4.2
+
+三条都是「玻璃已经能用了，但还没调到位」的观感问题，各对应一个真实的实现缺口。
+
+- **标题条玻璃左右漏边**。会话标题条的玻璃画在 `header::before` 上，原来的 `inset: 6px 16px 0` 比 header 的内层盒窄、也比它的上边缘低，于是圆角之外会露出一小截宿主直角底色。改成 `inset: 4px 13px 0`——左右各多盖 3px、顶部多盖 2px，玻璃卡的边缘整条压在 header 盒外面，看不出接缝。
+- **侧栏补上自己的薄纱与模糊度**。1.4.0 里侧栏玻璃板与会话卡共用 `--rill-glass-card` 与 `--rill-blur`，两个滑块一起调，结果侧栏要么太透看不清会话标题、要么整块发灰。现在侧栏有独立的两条：`sideVeil`（默认 0.72，落在可读那一侧）与 `sideBlur`（默认 18px），对应变量 `--rill-side-veil` / `--rill-blur-side`，只影响 `[data-slot="sidebar"]::before`。
+- **流体板改成盖在壁纸之上**。原来 `ensureFluidLayer()` 把流体层插在壁纸**之前**，于是「开着流体板」其实意味着「壁纸优先、流体板只在没壁纸时才看得见」，开关的语义是反的。现在流体层挂在壁纸之后（同为负 z-index，DOM 顺序决定先后），**开启 = 在壁纸上一层、覆盖壁纸；关闭 = 露出壁纸**。同时补上 `--rill-fluid-opacity` 的消费——这条变量从 1.4.0 起就在 paint 里写，但 CSS 从来没有引用过，「流体不透明度」是一项死控件；现在 `#rill-fluid-layer` 直接吃它，并带 240ms 过渡。
+- **自检同步**：`tools/harness.cjs` 的 glass 变量清单加两条，并新增「流体层必须排在壁纸之后」的断言；`tools/render-settings.cjs` 的玻璃页签从 15 项控到 17 项；`tools/browser-check.cjs` 补四条——侧栏的底色必须不同于会话卡的底色（证明它换了 token）、标题条玻璃卡的 `inset` 确实外扩、流体层带不透明度、流体层在 DOM 里排在壁纸之后。当前 29 项全过。
+- **`docs/glass.png` 与 `docs/settings-glass.png` 都换成 1.4.2 的实拍**：前者 1440×900，跑在临时 profile 起的真 web 宿主里走 CDP 截图；后者是玻璃页签的 17 项控件（880×957，徽标 v1.4.2）。
+
 ## 1.4.1
 
 这一版修的全是「骨架页看不出、真宿主一跑就露」的问题。1.4.0 的自检跑在自己手搭的宿主骨架上，而骨架里的 `data-dsh-inputbar` / `data-dsh-stats` / `data-dsh-surface` / `data-dsh-add` 这些钩子其实**不是宿主契约**，是社区皮肤 Aqua 在自己的 `seam-stamper.ts` 里运行时盖章出来的。stock DSH 里这四个属性一个都不存在，于是玻璃态在真宿主里半残；用真宿主 + CDP 逐层 bisect 才定位清楚。
@@ -16,13 +26,13 @@
 - **新增「外观风格」二选一：工业 / 玻璃**，同一份实现里两套皮肤互斥生效。设置页顶部多五个页签（风格 / 配色 / 外观 / 玻璃 / 壁纸），页签选择记在 `localStorage["rill-industrial-skin:panel-tab"]`；配色与壁纸两套共用，切风格不丢配置。玻璃侧的来源是社区皮肤 `dsh-client-ui-aqua`（v2.0.6）的云母玻璃视觉，按功能面重新实现，不引依赖、不加构建步骤。
 - **玻璃材质（对应 Aqua 的 A 组）**：`html[data-rill-glass="1"]` 是第二道门控，与 `data-rill-industrial="on"` 叠加。会话区改为一层薄纱 veil（`::before` + `backdrop-filter`），列容器本身不挂 `backdrop-filter`——否则它同时成为 fixed 后代的 containing block 与 backdrop root，子元素的 blur 会全部失效。`--rill-rim` 是统一的玻璃边缘配方（1px 描边 + 左上高光 + 右下暗边 + 上下两段 6px 内阴影，共 5 段），浅底与深底各一套取值。圆角语言按 Aqua：14px 面（菜单/弹窗/气泡/代码块）、10px 控件、24px 输入卡。
 - **输入框与状态栏合并成一整块玻璃（A5）**：卡片本体透明，玻璃画在 `::before`（24px 圆角），合并态下卡片只保留上两个圆角、下边描边透明，dock 的 `::before` 接下两个 16px 圆角；状态栏（运行时盖印的 `[data-rill-stat]`）的边框、底色、阴影、blur 全部归零，读作同一块面上的第二行。玻璃不放元素自身也有一层理由：元素自身带 `backdrop-filter` 会困住别的插件挂的 fixed 下拉框。
-- **流体板背景（B6/B7/B8/B9）**：WebGL2 两 pass —— quarter-res 的流场注入 + 全分辨率显示 pass（domain-warp 噪声 + `u_swirlIterations` 次旋流迭代 + 三色 `blend_multi`）。色相/深浅按 Aqua 的 `fluid-tones` 公式从 HSL 推三色（`HUE_BASE = 217`），默认 320° / 25%。站点策略照抄 Aqua：触摸设备与 Windows 不注册鼠标 feed（本机就是 Windows，所以流体板默认只做自走，交互靠按钮涟漪）。30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧。有壁纸时流体层插在壁纸**之前**，壁纸优先。
+- **流体板背景（B6/B7/B8/B9）**：WebGL2 两 pass —— quarter-res 的流场注入 + 全分辨率显示 pass（domain-warp 噪声 + `u_swirlIterations` 次旋流迭代 + 三色 `blend_multi`）。色相/深浅按 Aqua 的 `fluid-tones` 公式从 HSL 推三色（`HUE_BASE = 217`），默认 320° / 25%。站点策略照抄 Aqua：触摸设备与 Windows 不注册鼠标 feed（本机就是 Windows，所以流体板默认只做自走，交互靠按钮涟漪）。30fps、dpr 上限 1.5、`prefers-reduced-motion` 只渲一帧。
 - **粒子鲸鱼（D22）**：60×60 离屏采样本插件自己的鲸鱼 path 取亮度图，5×5 邻域去孤立点、3×3 邻域算边缘系数，逐粒子按 Aqua 的公式（`assembly` 三次缓出、尾摆、`lighter` 混合、双光源 `vLight`、`shimmer`）绘制，30fps。
 - **鼠标辉光（D25）**：给新会话按钮 / 加号珠 / 输入卡（运行时盖印的 `[data-rill-surface]` / `[data-rill-add]`）挂一层 `z-index:-1` 的 radial 渐变，`pointermove` 用 rAF 合并，document 级事件委托。
 - **边缘淡出与接缝模糊带（C20/C21）**：四个 fixed 层。接缝带只做 blur、不填充、不加 mask；`--rill-scroll-lift` 由 `scrollport.top - header.top` 的增量收敛得到（`|delta| < 1` 时跳过，避免和 ResizeObserver 打架），滚动口据此让出 `margin-top` 交叠到标题条下方。z 层级：transcript 7 层之上是 seam/fade（7），玻璃面 8。
 - **子菜单点击保持（C19）**：`[aria-haspopup="true"][aria-expanded]` 的 opener 在「hover 刚打开」那一刻被 arm，随后在 capture 阶段吞掉第一次 click，避免子菜单刚展开就被收起。
 - **子菜单/弹窗玻璃（C18/A4）**：`[role="menu"|"listbox"|"tooltip"]` 用 `--rill-glass-menu`（不透明度可调，默认 96%）+ 14px 圆角 + rim + blur；`[role="dialog"|"alert"]` 用页面档模糊。侧栏里开着 dialog 时侧栏自身的 `::before` 关掉 blur——否则 fixed 遮罩会被侧栏的 backdrop 重新锚定到列宽。
-- **玻璃侧新增 15 个开关/滑块**：磨砂度、会话薄纱、会话模糊度、页面模糊度、子菜单不透明度、边缘淡出、接缝模糊、流体板、流体色调、流体深浅、流体不透明度、交互涟漪、粒子鲸鱼、鼠标辉光、子菜单点击保持。只在玻璃风格下生效；工业风格时值照存，切过去立刻生效。
+- **玻璃侧新增 15 个开关/滑块**（1.4.2 追加侧栏薄纱与侧栏模糊度，共 17 项）：磨砂度、会话薄纱、会话模糊度、页面模糊度、子菜单不透明度、边缘淡出、接缝模糊、流体板、流体色调、流体深浅、流体不透明度、交互涟漪、粒子鲸鱼、鼠标辉光、子菜单点击保持。只在玻璃风格下生效；工业风格时值照存，切过去立刻生效。
 - **每个滑块旁边多一个数字框**：滑块与数字框共用同一个 `commit`，不存本地 state，所以不会出现两个控件的值互相追着改的问题；数字框按 `min/max` 收口，非法输入回退到当前值。
 - **直角重置与玻璃圆角的关系要显式处理**：工业侧原来那条 `html[...] *, *::before, *::after { border-radius: 0 !important }` 会把玻璃的 14/24px 圆角全灭。现在两条重置都收窄成 `html[...]:not([data-rill-glass]) *`，`text-shadow: none` 同理（玻璃侧要留 1px 文字光晕）。
 - **`#root` 层级分叉**：工业版把 `#root` 抬到 `z-index:2`，盖住固定壁纸层；玻璃版必须把它降回 `position:static`，否则 seam/fade 层没有机会落在 transcript 与玻璃面之间。
