@@ -13,7 +13,7 @@
 - 真机复核（1440×900，`--profile glasscheck`）：工业态 `canvas rgb(254,235,224)` / `side rgba(250,219,208,0.9)` / `ink rgb(58,30,38)` / `accent2 rgb(226,118,152)` / `plate rgb(229,146,160)`；玻璃态另加 `columnPlate rgba(251,237,236,0.72)` + `blur(18px) saturate(1.04)`。与赭笺同框对照，两者一眼分得开（赭笺偏黄 `#f0deb2`，曙绯偏粉 `#feebe0`）。
 - 顺带修掉 `verify-palettes.cjs` 里 `PLATE_INK` 的一条错值（`sunrise` 写成 `#261E12`，实际是 `#3A1E26`），脚本自己报了出来。
 - 配色页签的提示语原来写死「文字始终保持白色」，八套里已有两张纸会把文字翻成墨色，改成「赭笺与曙绯是纸，文字会翻成墨色」。
-- 三张设置页配图换成这一版在真宿主里的实拍（`settings.png` 八套色板 / `settings-style.png` / `settings-glass.png` 17 项），`docs/glass.png` 换成曙绯玻璃态首页（1600×1000）。
+- 三张设置页配图换成这一版在真宿主里的实拍（`settings.png` 八套色板 / `settings-style.png` / `settings-glass.png` 17 项），`docs/glass.png` 换成曙绯玻璃态首页（1600×1000）。`docs/settings.png` 最终用的是用户自己截的实机图（927×771，未缩放）。
 
 ## 1.4.5
 
