@@ -5,7 +5,7 @@
     "title": "Rill工业风皮肤",
     "subtitle": "工业电子 · 全直角 / 云母玻璃 · 浅色/深色跟随",
     "palette": "主题配色",
-    "paletteHint": "配色只改写结构色与强调色，文字始终保持白色。",
+    "paletteHint": "配色只改写结构色与强调色；赭笺与曙绯是纸，文字会翻成墨色。",
     "appearance": "外观",
     "mode": "明暗跟随",
     "modeAuto": "跟随系统",
@@ -40,6 +40,7 @@
     "deepblue": "深蓝",
     "rose": "粉霞",
     "violet": "暮紫",
-    "parchment": "赭笺"
+    "parchment": "赭笺",
+    "sunrise": "曙绯"
   }
 }

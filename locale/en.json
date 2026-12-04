@@ -5,7 +5,7 @@
     "title": "Rill Industrial Skin",
     "subtitle": "industrial electronics · rectilinear or mica glass · light/dark",
     "palette": "Palette",
-    "paletteHint": "Palettes rewrite structure and accent colours only; type stays white.",
+    "paletteHint": "Palettes only reshape structure and accent colours; Ochre Folio and Sunrise Rose are paper, so the type flips to ink.",
     "appearance": "Appearance",
     "mode": "Appearance",
     "modeAuto": "System",
@@ -40,6 +40,7 @@
     "deepblue": "Deep Blue",
     "rose": "Rose Haze",
     "violet": "Dusk Violet",
-    "parchment": "Ochre Folio"
+    "parchment": "Ochre Folio",
+    "sunrise": "Sunrise Rose"
   }
 }

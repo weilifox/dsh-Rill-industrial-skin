@@ -6,7 +6,9 @@
  * tools/harness.cjs proves variables *exist*; this proves their *values*, and
  * specifically that a palette which does not declare `accent2` still gets
  * exactly the accent-derived send-key colour it had before (so adding a new
- * palette cannot drift the existing five).
+ * palette cannot drift the ones already shipped). It also asserts that both
+ * locale files name every palette in THEMES — a palette missing from the
+ * locale map still paints, so nothing else would catch it.
  *
  *   node tools/verify-palettes.cjs
  *
@@ -220,6 +222,23 @@ for (const mode of MODES) {
       console.log('  ! paper fibre ' + (wantTex ? 'missing' : 'unexpected') + ': ' + tex.slice(0, 28));
       failures++;
     }
+  }
+}
+
+// Locale maps must name every palette in THEMES. The palette picker renders
+// THEMES names, but the locale map is what a translated build reads, and a
+// missing key silently falls back to nothing.
+for (const rel of ['locale/zh.json', 'locale/en.json']) {
+  const abs = path.join(__dirname, '..', rel);
+  const doc = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  const keys = Object.keys(doc.themes || {});
+  const missing = THEMES.filter((t) => keys.indexOf(t) < 0);
+  const extra = keys.filter((t) => THEMES.indexOf(t) < 0);
+  if (missing.length || extra.length) {
+    console.log('  ! ' + rel + ' themes off: missing ' + JSON.stringify(missing) + ' extra ' + JSON.stringify(extra));
+    failures++;
+  } else {
+    console.log('  ' + rel + ' names all ' + keys.length + ' palettes');
   }
 }
 

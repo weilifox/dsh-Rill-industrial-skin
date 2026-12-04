@@ -14,6 +14,7 @@
 - 顺带修掉 `verify-palettes.cjs` 里 `PLATE_INK` 的一条错值（`sunrise` 写成 `#261E12`，实际是 `#3A1E26`），脚本自己报了出来。
 - 配色页签的提示语原来写死「文字始终保持白色」，八套里已有两张纸会把文字翻成墨色，改成「赭笺与曙绯是纸，文字会翻成墨色」。
 - 三张设置页配图换成这一版在真宿主里的实拍（`settings.png` 八套色板 / `settings-style.png` / `settings-glass.png` 17 项），`docs/glass.png` 换成曙绯玻璃态首页（1600×1000）。`docs/settings.png` 最终用的是用户自己截的实机图（927×771，未缩放）。
+- **收尾补的三处文字 / 数据失同步**（都是加配色时容易漏的：代码有断言兜着，散文没有）：`locale/zh.json` 与 `locale/en.json` 的 `themes` 表漏了 `sunrise`（配色选择器不读它，所以面板照样显示八套，但翻译映射少一条）；`package.json` 的 `description` 还写着「Seven desaturated palettes … 赭笺, the one paper palette」；`lib/client.js` 头注释写「type: white, always」，而实际已有两张纸会翻墨字。前两处一并把措辞改成「六套工业色 + 两张纸」。`tools/verify-palettes.cjs` 增加一条断言：两个 locale 文件的 `themes` 键集必须与 `THEMES` 完全一致（缺一个就红），避免下次加配色再漏。
 
 ## 1.4.5
 
