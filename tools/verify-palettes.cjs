@@ -22,17 +22,23 @@ const code = fs.readFileSync(CLIENT, 'utf8');
 const version = JSON.parse(fs.readFileSync(PKG, 'utf8')).version;
 
 const STORE_KEY = 'rill-industrial-skin:settings:v1';
-const THEMES = ['indigo', 'celadon', 'tealorange', 'deepblue', 'rose', 'violet', 'parchment'];
+const THEMES = ['indigo', 'celadon', 'tealorange', 'deepblue', 'rose', 'violet', 'parchment', 'sunrise'];
 // Palettes that ship their own interaction colour and their own key glyph ink.
-const DECLARED = { violet: '#0D1420', parchment: '#261E12' };
+const DECLARED = { violet: '#0D1420', parchment: '#261E12', sunrise: '#3A1E26' };
 // Palettes that flip the type colour: theme -> { dark, light } ink values.
-const INKED = { parchment: { dark: '#261E12', light: '#221B10' } };
+const INKED = {
+  parchment: { dark: '#261E12', light: '#221B10' },
+  sunrise: { dark: '#3A1E26', light: '#301820' },
+};
 // Palettes that paint paper fibre; everyone else must resolve to none.
-const PAPERED = ['parchment'];
+const PAPERED = ['parchment', 'sunrise'];
 // Deep plate: only palettes that declare one may paint a solid dark fill; every
 // other palette must leave --rill-plate as transparent so its look is unchanged.
-const PLATED = { parchment: { dark: '#BA8F62', light: '#B68C5F' } };
-const PLATE_INK = { parchment: '#261E12' };
+const PLATED = {
+  parchment: { dark: '#BA8F62', light: '#B68C5F' },
+  sunrise: { dark: '#E592A0', light: '#E18C9A' },
+};
+const PLATE_INK = { parchment: '#261E12', sunrise: '#3A1E26' };
 const MODES = ['dark', 'light'];
 
 /** Run client.js in a fresh stub world with one settings object, return the vars. */
@@ -218,5 +224,5 @@ for (const mode of MODES) {
 }
 
 if (failures) { console.log('\nFAILED — ' + failures + ' problem(s)'); process.exit(1); }
-console.log('\nOK — seven palettes x two appearances painted; accent2 falls back to accent wherever not declared;');
-console.log('     type ink stays white except 赭笺; paper fibre generated only for 赭笺');
+console.log('\nOK — eight palettes x two appearances painted; accent2 falls back to accent wherever not declared;');
+console.log('     type ink stays white except the paper sheets; paper fibre generated only for them');

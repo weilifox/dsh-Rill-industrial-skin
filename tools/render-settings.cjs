@@ -127,7 +127,7 @@ const require_ = (tab, needles, label) => {
 };
 
 require_('style', ['外观风格', '工业', '玻璃'], 'style tab');
-require_('palette', ['黛蓝', '宋青', '橙青', '深蓝', '粉霞', '暮紫', '赭笺'], 'palette tab');
+require_('palette', ['黛蓝', '宋青', '橙青', '深蓝', '粉霞', '暮紫', '赭笺', '曙绯'], 'palette tab');
 require_('appearance', ['明暗跟随', '左侧栏不透明度', '扫描质感'], 'appearance tab');
 require_('glass', [
   '磨砂度', '会话薄纱', '会话模糊度', '页面模糊度', '菜单与弹层不透明度',

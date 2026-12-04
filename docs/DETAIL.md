@@ -309,6 +309,19 @@ div:has(> [data-composer-card]):has(> [data-composer-dock]) > [data-composer-car
 
 同一个根因还让 `markChrome()` 在会话页一直返回 0 命中——它原来也只在 body 属性变化时被调用。现在 `stampHost()` 与 `markChrome()` 共用一个 `restamp()`（rAF 合并），子树一变就补跑。
 
+### 3.12 纸系配色共用一道门控
+
+赭笺那一整套纸规则（实心 `--rill-plate` 选中行、墨色按钮、纸纤维背景、`::selection` 换色）原本以 `[data-rill-theme="parchment"]` 为门控，代价是新加一套纸配色就得把 30 个选择器复制一遍。1.5.0 起改成按能力门控：
+
+- `paint()` 在调色板声明了 `paper` 时给 `<html>` 打 `data-rill-paper="1"`，`unpaint()` 移除。
+- 那 30 处选择器全换成 `[data-rill-paper="1"]`。新配色只要带上 `paper: <seed>` 就自动拿到全部纸表现，包括 `paperTile(seed, strength)` 生成的纤维瓦片。
+- 设置里的「纸张纹理」组也改成按 `THEMES[theme].paper` 出现，不再是 `theme === 'parchment'` 的硬判断。
+
+配套的两条：
+
+1. **浅底玻璃基底要掺色。** `const sheet = paleGlass ? mix([255,255,255], tone.surf2, 0.34) : tone.surf2`。纯白玻璃在浅粉纸上会与纸面糊成一片，看不出面板浮起；掺 34% 该配色的第二表面之后，侧栏板、输入卡、菜单都有了暖白倾向，边界重新立起来。深色底配色不受影响，只走 `paleGlass` 分支。
+2. **流体板底色可以按配色取。** `fluidTones(hue, depth, mode)` 的色相是绝对的（`hue + 217`），全局默认 320 落在 177° 青绿——那是玻璃主题自带的颜色。调色板可以声明 `fluidHue`，但**只在滑块仍停在全局默认时生效**：用户一动滑块，自己的数字优先。这条不写清楚就会变成"拖了没反应"的另一半。
+
 ## 4. 明暗跟随
 
 优先级：手动 `light`/`dark` > 宿主标记 > OS 偏好。
