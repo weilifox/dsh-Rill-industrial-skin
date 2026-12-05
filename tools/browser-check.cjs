@@ -151,7 +151,16 @@ window.addEventListener('error', (e) => { window.__ERR__ = (window.__ERR__ || ''
     throw new Error('unexpected require: ' + n);
   });
   const slots = [];
-  const ctx = { effect(fn) { window.__TD__ = fn(); }, slots: { inject(s, t) { slots.push(s); t(); }, register(d, c) { return { d, c }; } } };
+  // Every effect keeps its own disposer, like the real host — a single-slot
+  // stub silently drops the paint cleanup once a second effect is registered.
+  const ctx = {
+    effect(fn) {
+      const dispose = fn();
+      if (typeof dispose === 'function') (window.__TDS__ = window.__TDS__ || []).push(dispose);
+      window.__TD__ = () => { while (window.__TDS__ && window.__TDS__.length) window.__TDS__.pop()(); };
+    },
+    slots: { inject(s, t) { slots.push(s); t(); }, register(d, c) { return { d, c }; } },
+  };
   localStorage.setItem('rill-industrial-skin:settings:v1', JSON.stringify({ style: 'glass' }));
   try { mod.apply(ctx); } catch (e) { window.__BOOT_ERR__ = e.message; }
   window.__SLOTS__ = slots;
@@ -271,6 +280,58 @@ setTimeout(() => {
       getComputedStyle(glow).backgroundImage.includes('radial-gradient'),
       glow ? spot.getAttribute('data-spot-on') + ' ' + getComputedStyle(glow).backgroundImage.slice(0, 40) : 'no glow node');
 
+    // --- blind drag ------------------------------------------------------
+    // Pressing a slider is the only gesture that hides the settings panel: the
+    // value it changes lives on the page the panel is covering. Built on a
+    // throwaway dialog so the real settings screen is never opened here.
+    // The host dims the page with a sibling scrim; it has to go too, or the
+    // slider is judged against a darkened page.
+    const fakeOverlay = document.createElement('div');
+    fakeOverlay.setAttribute('role', 'presentation');
+    const fakeMask = document.createElement('div');
+    fakeMask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.24)';
+    fakeOverlay.appendChild(fakeMask);
+    const fakeDialog = document.createElement('div');
+    fakeDialog.setAttribute('role', 'dialog');
+    fakeDialog.style.cssText = 'position:relative;width:200px;height:100px;background:#fff';
+    fakeOverlay.appendChild(fakeDialog);
+    const fakeSlider = document.createElement('input');
+    fakeSlider.type = 'range';
+    fakeSlider.min = '0';
+    fakeSlider.max = '1';
+    fakeSlider.step = '0.01';
+    fakeSlider.value = '0.5';
+    fakeDialog.appendChild(fakeSlider);
+    document.body.appendChild(fakeOverlay);
+
+    fakeSlider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 51 }));
+    const blinded = fakeDialog.getAttribute('data-rill-blind') === '1';
+    const scrimLifted = getComputedStyle(fakeMask).opacity === '0';
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 51 }));
+    const restored = !fakeDialog.hasAttribute('data-rill-blind') && fakeMask.style.opacity === '';
+
+    const otherTarget = document.createElement('button');
+    fakeDialog.appendChild(otherTarget);
+    otherTarget.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 52 }));
+    const ignored = !fakeDialog.hasAttribute('data-rill-blind');
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 52 }));
+
+    // A drag released outside the window never sends pointerup at all.
+    fakeSlider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 53 }));
+    window.dispatchEvent(new Event('blur'));
+    const rescued = !fakeDialog.hasAttribute('data-rill-blind');
+    fakeOverlay.remove();
+
+    ok('slider press blinds the panel, release restores it', blinded && restored, 'blind=' + blinded + ' restored=' + restored);
+    ok('non-slider press leaves the panel alone', ignored);
+    ok('the dimming scrim lifts with the panel', scrimLifted);
+    ok('window blur rescues a drag released outside', rescued);
+    const skinCss = (document.querySelector('style[data-plugin="dsh-rill-industrial-skin"]') || {}).textContent || '';
+    const blindRule = skinCss.slice(skinCss.indexOf("[role='dialog'][data-rill-blind='1']"));
+    ok('blind rule is in the stylesheet',
+      blindRule.indexOf('opacity: 0 !important') > 0 && blindRule.indexOf('opacity: 0 !important') < 160,
+      blindRule.slice(0, 40));
+
     // --- submenu hold ----------------------------------------------------
     const opener = document.createElement('button');
     opener.setAttribute('aria-haspopup', 'true');
@@ -331,17 +392,50 @@ setTimeout(() => {
     // Park the pointer far away first so the baseline has no halo in it.
     window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 1, clientY: 1 }));
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const before = alphaSum();
       window.dispatchEvent(new PointerEvent('pointermove', {
         bubbles: true,
         clientX: Math.round(hrect.left + hrect.width * 0.45),
         clientY: Math.round(hrect.top + hrect.height * 0.5),
       }));
-      setTimeout(() => {
+      setTimeout(async () => {
         const after = alphaSum();
         ok('whale brightens under the cursor', before > 0 && after > before * 1.2,
           'alpha sum ' + before + ' -> ' + after + ' (' + (before ? Math.round((after / before - 1) * 100) : 0) + '%)');
+
+        // --- the dim wash behind a modal ------------------------------------
+        // Driven the way the host does it: the panel appears as a DOM mutation
+        // and the observer reads the stored setting, so both MutationObserver
+        // and requestAnimationFrame have to get a turn before we look.
+        const later = (ms) => new Promise((r) => setTimeout(r, ms));
+        const store = (v) => localStorage.setItem('rill-industrial-skin:settings:v1', JSON.stringify(v));
+        store({ style: 'glass', dimSheet: false });
+        const sheet = document.createElement('div');
+        sheet.setAttribute('role', 'presentation');
+        const sheetMask = document.createElement('div');
+        sheetMask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.24)';
+        const sheetGhost = document.createElement('div');
+        sheetGhost.style.cssText = 'position:fixed;inset:0';
+        const sheetPanel = document.createElement('div');
+        sheetPanel.setAttribute('role', 'dialog');
+        sheetPanel.setAttribute('data-shortcut-modal', 'settings');
+        sheetPanel.style.cssText = 'position:relative;width:120px;height:80px;background:#fff';
+        sheet.appendChild(sheetMask);
+        sheet.appendChild(sheetGhost);
+        sheet.appendChild(sheetPanel);
+        document.body.appendChild(sheet);
+        await later(200);
+        const washed = sheetMask.style.opacity === '0' && sheetMask.getAttribute('data-rill-scrim') === '1';
+        const ghostSafe = sheetGhost.style.opacity === '' && !sheetGhost.hasAttribute('data-rill-scrim');
+        store({ style: 'glass', dimSheet: true });
+        document.body.appendChild(document.createElement('i'));
+        await later(200);
+        const washBack = sheetMask.style.opacity === '' && !sheetMask.hasAttribute('data-rill-scrim');
+        sheet.remove();
+        ok('dim switch off lifts the modal wash', washed);
+        ok('a transparent sibling is never marked', ghostSafe);
+        ok('dim switch back on restores the wash', washBack);
 
         // --- teardown ------------------------------------------------------
         try {

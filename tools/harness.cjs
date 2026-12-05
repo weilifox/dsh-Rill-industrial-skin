@@ -33,7 +33,6 @@ function boot(seed) {
     return c;
   };
   let observerCount = 0;
-  let teardown = null;
 
   const html = {
     _attrs: {},
@@ -167,8 +166,16 @@ function boot(seed) {
   });
 
   const slots = [];
+  // Every effect keeps its own disposer, like the real host: the first pass
+  // registers paint + blind, and teardown must run both (a single-slot stub
+  // silently skipped the paint cleanup the moment a second effect appeared).
+  const disposers = [];
   const ctx = {
-    effect(fn) { teardown = fn(); },
+    effect(fn) {
+      const dispose = fn();
+      if (typeof dispose === 'function') disposers.push(dispose);
+      return dispose;
+    },
     slots: {
       inject(slot, thunk) { slots.push([slot, thunk]); },
       register(def, comp) { return { def, comp }; },
@@ -189,6 +196,17 @@ function boot(seed) {
     Object.assign(global, savedGlobals);
     global.window = savedGlobals.window;
     global.document = savedGlobals.document;
+  };
+
+  const teardown = () => {
+    while (disposers.length) {
+      const dispose = disposers.pop();
+      try {
+        dispose();
+      } catch (error) {
+        console.log('teardown threw:', error && error.message);
+      }
+    }
   };
 
   return { mod, vars, styleTags, wallNodes, observerCount, regs, html, teardown, restore, win, doc };
